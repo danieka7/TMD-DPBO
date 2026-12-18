@@ -3,7 +3,7 @@
  * Programmer : Dani Eka Saputra (NIM 2501158)
  * Date       : 2026-11-24
  * Email      : danieka307@gmail.com
- * Deskripsi  : package view, tampilan menu awal (username, tabel tachievement, Play, Quit)
+ * Deskripsi  : package view, tampilan menu awal (username, tabel tachievement, Play, Option, Kredit, Quit)
  *************************************************/
 
 package view;
@@ -70,13 +70,16 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
     private static final BufferedImage QUIT_HOVER = PanelGame.muatGambar("tombol_quit_hover");
     private static final BufferedImage OPTION = PanelGame.muatGambar("tombol_option");
     private static final BufferedImage OPTION_HOVER = PanelGame.muatGambar("tombol_option_hover");
+    private static final BufferedImage KREDIT = PanelGame.muatGambar("tombol_kredit");
+    private static final BufferedImage KREDIT_HOVER = PanelGame.muatGambar("tombol_kredit_hover");
     // Papan di belakang peringatan username: memakai ulang sprite papan WAVE HUD game (172×28), digambar 2×.
     private static final BufferedImage PAPAN_PERINGATAN = PanelGame.muatGambar("papan_wave");
     private static final Dimension UKURAN_PAPAN_PERINGATAN = new Dimension(344, 56);
 
-    // Nama kartu bagian tengah (tabel tachievement atau layar Option).
+    // Nama kartu bagian tengah (tabel tachievement, layar Option, atau layar Kredit).
     private static final String KARTU_TABEL = "tabel";
     private static final String KARTU_OPSI = "opsi";
+    private static final String KARTU_KREDIT = "kredit";
 
     // Animasi api di latar: 6 frame bergiliran tiap 100 ms, sama dengan api di PanelGame.
     private static final int MS_PER_FRAME_API = 100;
@@ -137,7 +140,7 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
     private DefaultTableModel modelTabel;
     private JButton tombolPlay;
     private JButton tombolQuit;
-    // Disembunyikan saat layar Option tampil: papan Option punya tombol Back sendiri.
+    // Disembunyikan saat layar Option/Kredit tampil: papan keduanya punya tombol Back sendiri.
     private JPanel barisUsername;
     private JPanel bawah;
     private CardLayout tataTengah;
@@ -148,7 +151,7 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
     private BufferedImage latarTerskala;
 
     /**
-     * Menyusun judul, isian username, tabel tachievement, kartu Option, dan tombol Play/Option/Quit,
+     * Menyusun judul, isian username, tabel tachievement, kartu Option & Kredit, dan tombol Play/Option/Kredit/Quit,
      * lalu menyalakan Timer animasi latar. Isi tabel dimuat terpisah lewat segarkan().
      */
     public PanelMenu(JendelaUtama jendela, PemutarSuara pemutar) {
@@ -237,23 +240,27 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
         tengah.setOpaque(false);
         tengah.add(gulir, aturan);
 
-        // Bagian tengah berganti kartu: tabel (bawaan) atau layar Option, dengan latar menu tetap terlihat.
+        // Bagian tengah berganti kartu: tabel (bawaan), layar Option, atau layar Kredit; latar menu tetap terlihat.
         tataTengah = new CardLayout();
         wadahTengah = new JPanel(tataTengah);
         wadahTengah.setOpaque(false);
         wadahTengah.add(tengah, KARTU_TABEL);
-        wadahTengah.add(new PanelOpsi(pemutar, fontMenu, () -> tampilkanOpsi(false)), KARTU_OPSI);
+        wadahTengah.add(new PanelOpsi(pemutar, fontMenu, () -> tampilkanKartu(KARTU_TABEL)), KARTU_OPSI);
+        wadahTengah.add(new PanelKredit(pemutar, fontMenu, () -> tampilkanKartu(KARTU_TABEL)), KARTU_KREDIT);
         add(wadahTengah, BorderLayout.CENTER);
 
         // Bawah: tombol.
         tombolPlay = new JButton("Play");
         JButton tombolOption = new JButton("Option");
+        JButton tombolKredit = new JButton("Kredit");
         tombolQuit = new JButton("Quit");
         tombolPlay.setFont(fontIsi);
         tombolOption.setFont(fontIsi);
+        tombolKredit.setFont(fontIsi);
         tombolQuit.setFont(fontIsi);
         pasangGambarTombol(tombolPlay, PLAY, PLAY_HOVER);
         pasangGambarTombol(tombolOption, OPTION, OPTION_HOVER);
+        pasangGambarTombol(tombolKredit, KREDIT, KREDIT_HOVER);
         pasangGambarTombol(tombolQuit, QUIT, QUIT_HOVER);
         tombolPlay.addActionListener(e -> {
             pemutar.mainkan(JenisSuara.TOMBOL);
@@ -262,7 +269,12 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
         // Option hanya mengganti tampilan (tanpa data Model), jadi ditangani View sendiri, tidak lewat Presenter.
         tombolOption.addActionListener(e -> {
             pemutar.mainkan(JenisSuara.TOMBOL);
-            tampilkanOpsi(true);
+            tampilkanKartu(KARTU_OPSI);
+        });
+        // Kredit sama seperti Option: murni tampilan, ditangani View sendiri.
+        tombolKredit.addActionListener(e -> {
+            pemutar.mainkan(JenisSuara.TOMBOL);
+            tampilkanKartu(KARTU_KREDIT);
         });
         // Quit tanpa efek suara: aplikasi langsung tertutup sebelum suaranya sempat terdengar.
         tombolQuit.addActionListener(e -> presenter.quitDiklik());
@@ -271,6 +283,7 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
         bawah.setOpaque(false);
         bawah.add(tombolPlay);
         bawah.add(tombolOption);
+        bawah.add(tombolKredit);
         bawah.add(tombolQuit);
         add(bawah, BorderLayout.SOUTH);
 
@@ -446,11 +459,14 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
     }
 
     /**
-     * Berpindah antara tabel (false) dan layar Option (true). Baris username dan tombol bawah ikut disembunyikan
-     * agar papan Option mendapat ruang tengah yang lebih tinggi dan tidak ada dua tombol "keluar" sekaligus.
+     * Berpindah antara tabel dan layar Option/Kredit. Selain di tabel, baris username dan tombol bawah ikut
+     * disembunyikan agar papan mendapat ruang tengah yang lebih tinggi dan tidak ada dua tombol "keluar" sekaligus.
+     *
+     * @param kartu KARTU_TABEL, KARTU_OPSI, atau KARTU_KREDIT
      */
-    private void tampilkanOpsi(boolean tampil) {
-        tataTengah.show(wadahTengah, tampil ? KARTU_OPSI : KARTU_TABEL);
+    private void tampilkanKartu(String kartu) {
+        tataTengah.show(wadahTengah, kartu);
+        boolean tampil = !kartu.equals(KARTU_TABEL);
         barisUsername.setVisible(!tampil);
         bawah.setVisible(!tampil);
     }
