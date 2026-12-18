@@ -1,0 +1,5 @@
+# compile
+javac -d bin -cp "lib/*" src/Main.java src/model/database/*.java src/model/entity/*.java src/presenter/*.java src/view/*.java
+
+# run
+java -cp "bin;lib/*" Main

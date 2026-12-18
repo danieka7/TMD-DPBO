@@ -18,10 +18,12 @@ public class DestroyerPenembak extends Destroyer {
     private static final double JANGKAUAN = 120;    // piksel, tepi ke tepi
     private static final double KECEPATAN_API = 220; // lebih lambat dari air, masih bisa dilihat datangnya
 
+    /** @param spesial true = sejak lahir menuju dan menembaki Bunker Eco Warrior */
     public DestroyerPenembak(double x, double y, double kecepatan, int hpMaks, boolean spesial, double jedaSerang) {
         super(x, y, kecepatan, hpMaks, spesial, JANGKAUAN, jedaSerang);
     }
 
+    /** Override polymorphic: penembak boleh mengincar warrior dan menyerang bunker (penyembur tidak). */
     @Override
     public boolean bisaMenyerang() {
         return true;

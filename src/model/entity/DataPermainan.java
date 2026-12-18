@@ -24,29 +24,34 @@ public class DataPermainan {
     private int nomorWave;
     private double hutanTerbakar; // 0..1, bagian pohon selain SEHAT; diisi Presenter tiap frame untuk HUD
 
-    // Achievement akumulasi di tachievement saat game dimulai: syarat membuka jenis warrior, juga tampil di HUD.
+    // Achievement akumulasi di tachievement saat game dimulai: menentukan Pangkat (bonus sesi ini) dan bar RANK di HUD.
     private final int achievementTotal;
 
-    // Jenis warrior yang keluar berikutnya dari bunker; disimpan di sini agar HUD bisa menampilkannya.
+    // Jenis warrior yang keluar berikutnya dari bunker, diambil dari kantong acak sebelum warrior itu lahir.
+    // Hanya dipakai Presenter, tidak ditampilkan di HUD.
     private JenisWarrior jenisBerikutnya;
 
     // Satu kartu per JenisBantuan (urutan = urutan enum = urutan tampil di HUD), diisi Presenter saat mulai.
     // Isi kartu diubah Presenter, dibaca View untuk kartu di HUD dan bidikan.
     private final List<KartuBantuan> kartuBantuan = new ArrayList<>();
 
+    /** Sesi baru: skor 0, wave 1. achievementTotal = nilai di database saat Play diklik (0 jika DB gagal dibaca). */
     public DataPermainan(int achievementTotal) {
         this.achievementTotal = achievementTotal;
         this.nomorWave = 1;
     }
 
+    /** Satu destroyer dilumpuhkan air (dipanggil Presenter lewat beriAir). */
     public void tambahDestroyer() {
         jumlahDestroyer++;
     }
 
+    /** Satu api dipadamkan (dipanggil Presenter lewat beriAir). */
     public void tambahFire() {
         jumlahFire++;
     }
 
+    /** Diisi Presenter tiap wave baru, untuk HUD dan layar Game Over. */
     public void setNomorWave(int nomorWave) {
         this.nomorWave = nomorWave;
     }
@@ -60,6 +65,7 @@ public class DataPermainan {
         return jenisBerikutnya;
     }
 
+    /** Diisi Presenter dengan hasil kantong acak warrior setiap kali satu warrior lahir. */
     public void setJenisBerikutnya(JenisWarrior jenisBerikutnya) {
         this.jenisBerikutnya = jenisBerikutnya;
     }
@@ -72,6 +78,7 @@ public class DataPermainan {
         return jumlahFire;
     }
 
+    /** 0..1 = bagian pohon yang tidak SEHAT; dihitung Presenter tiap frame (cekGameOver) untuk HUD & syarat kalah. */
     public void setHutanTerbakar(double hutanTerbakar) {
         this.hutanTerbakar = hutanTerbakar;
     }

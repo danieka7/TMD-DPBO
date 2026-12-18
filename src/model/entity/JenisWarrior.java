@@ -11,7 +11,7 @@ package model.entity;
 /**
  * Data tiap jenis warrior (bobot undian) sekaligus factory lewat buat().
  * Presenter cukup memanggil jenis.buat(x, y, bonusHp) tanpa switch; jenis baru cukup ditambah di file ini.
- * Semua jenis tersedia sejak awal (1 Des): Penjaga Hutan adalah counter DestroyerPenembak yang sudah muncul
+ * Semua jenis tersedia sejak awal: Penjaga Hutan adalah counter DestroyerPenembak yang sudah muncul
  * di wave 1, jadi menguncinya di balik achievement membuat permainan pertama tidak adil.
  */
 public enum JenisWarrior {
@@ -30,7 +30,7 @@ public enum JenisWarrior {
     };
     // Warrior hanya manusia. Helikopter (& rencana Pesawat) adalah BantuanUdara dari Pangkat, bukan jenis warrior.
 
-    // Bobot = banyak salinan jenis ini di kantong acak warrior (5 Des; semula bobot undian bebas).
+    // Bobot = banyak salinan jenis ini di kantong acak warrior.
     // Porsi = bobot / jumlah bobot semua jenis. Jenis kuat dibuat lebih jarang, seperti destroyer spesial & penembak.
     private final int bobot;
 

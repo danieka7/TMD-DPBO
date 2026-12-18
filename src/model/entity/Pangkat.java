@@ -22,7 +22,7 @@ package model.entity;
  * Bantuan udara terbuka lewat JenisBantuan.terbukaUntuk(pangkat): tiap jenis punya kartu & pendinginan sendiri.
  * Bonus sengaja kecil dan berbatas agar pemain lama tetap tertantang (sama seperti batas atas di Wave).
  * Urutan konstanta = urutan syarat dari kecil ke besar; dari() bergantung pada urutan ini.
- * Level Ranger (500, membuka Penjaga Hutan) dihapus 1 Des bersama sistem unlock warrior.
+ * Level Ranger (500, membuka Penjaga Hutan) dihapus bersama sistem unlock warrior.
  */
 public enum Pangkat {
 

@@ -32,6 +32,7 @@ public class Helikopter extends BantuanUdara {
     private boolean sampai;     // sudah tiba di titik tujuan
     private double timerSiram;  // detik sejak tiba / siraman terakhir
 
+    /** Lahir di pangkalan (x, y) = Bunker Eco Warrior; tujuan diisi saat kartu diberangkatkan. */
     public Helikopter(double x, double y) {
         super(x, y, RADIUS, KECEPATAN, RADIUS_SIRAM, AIR_PER_SIRAM, LAMA_PENDINGINAN);
     }

@@ -44,7 +44,7 @@ public class KantongAcak<T> {
     }
 
     /**
-     * Menjamin minimal satu `nilai` di antara `n` ambil() berikutnya (5 Des, untuk 3 warrior pertama wave 1).
+     * Menjamin minimal satu `nilai` di antara `n` ambil() berikutnya (untuk 3 warrior pertama wave 1).
      * Jika belum ada, satu posisi acak di n terdepan ditukar dengan salah satu `nilai` di sisa kantong:
      * komposisi putaran tetap sama dengan cetakan, urutan tetap acak, hanya kasus "n terdepan tanpa nilai" yang hilang.
      * Tidak berefek jika kantong putaran ini tidak memuat `nilai` sama sekali.

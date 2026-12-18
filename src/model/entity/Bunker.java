@@ -17,7 +17,7 @@ public class Bunker extends ObjekGame {
     public static final double RADIUS = 50;
     // Lama (detik) bunker dianggap "sedang diserang" setelah tembakan terakhir: View menampilkan peringatan selama itu.
     public static final double LAMA_PERINGATAN = 2.0;
-    // Repair (5 Des): poin perbaikan per 1 HP. Penjaga Hutan memberi 1 poin tiap 0,7 s → 1 HP per 2,1 s,
+    // Repair: poin perbaikan per 1 HP. Penjaga Hutan memberi 1 poin tiap 0,7 s → 1 HP per 2,1 s,
     // lebih lambat dari satu destroyer spesial merusak (1 HP per ≤ 1 s), jadi repair tidak bisa menggantikan melumpuhkan.
     public static final int KEBUTUHAN_PERBAIKAN = 3;
 
@@ -27,6 +27,7 @@ public class Bunker extends ObjekGame {
     private double waktuSejakDiserang = Double.POSITIVE_INFINITY;
     private int poinPerbaikan; // terkumpul menuju +1 HP; pola sama dengan Pohon.KEBUTUHAN_SIRAM
 
+    /** Bunker baru dengan HP penuh. Hitbox radius RADIUS = badan bangunan pada sprite. */
     public Bunker(double x, double y, int hpMaks) {
         super(x, y, RADIUS);
         this.hpMaks = hpMaks;

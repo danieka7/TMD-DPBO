@@ -27,7 +27,7 @@ public class Tembakan extends ObjekGame {
     // Cukup atribut, bukan subkelas: geraknya sama, hanya efek saat kena yang dibedakan Presenter.
     private final boolean dariDestroyer;
 
-    /** Air milik Eco Warrior; overload agar keempat subkelas warrior tidak perlu diubah. */
+    /** Air milik Eco Warrior; overload agar subkelas warrior tidak perlu menulis argumen dariDestroyer = false. */
     public Tembakan(double x, double y, ObjekGame target,
                     double kecepatan, int kerusakan, double radiusEfek) {
         this(x, y, target, kecepatan, kerusakan, radiusEfek, false);

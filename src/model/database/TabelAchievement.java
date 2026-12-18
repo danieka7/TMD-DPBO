@@ -57,7 +57,7 @@ public class TabelAchievement {
         }
     }
 
-    /** Achievement total untuk syarat membuka jenis warrior; 0 jika username tidak ditemukan. */
+    /** Achievement total untuk menentukan Pangkat saat permainan dimulai; 0 jika username tidak ditemukan. */
     public int ambilAchievement(String username) throws SQLException {
         String sql = "SELECT achievement FROM tachievement WHERE username = ?";
 

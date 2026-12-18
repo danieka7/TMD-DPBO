@@ -15,6 +15,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.RadialGradientPaint;
 import java.awt.Rectangle;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Arc2D;
@@ -33,9 +34,7 @@ import java.util.List;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
@@ -50,7 +49,6 @@ import model.entity.Destroyer;
 import model.entity.DestroyerJarakDekat;
 import model.entity.DestroyerPenembak;
 import model.entity.EcoWarrior;
-import model.entity.JenisWarrior;
 import model.entity.ObjekGame;
 import model.entity.Pangkat;
 import model.entity.PenjagaHutan;
@@ -73,7 +71,6 @@ public class PanelGame extends JPanel implements KontrakGameView {
     // Warna tiap jenis objek dibuat jelas berbeda (syarat soal).
     private static final Color WARNA_TANAH = new Color(120, 170, 90);
     private static final Color WARNA_API = new Color(255, 120, 0);
-    private static final Color WARNA_BUNKER_WARRIOR = new Color(30, 70, 160);
     private static final Color WARNA_AIR = new Color(120, 200, 255);
     // Peringatan Bunker Eco Warrior diserang: merah, beda dari oranye api agar tidak dikira api.
     private static final Color WARNA_BAHAYA = new Color(230, 30, 30);
@@ -106,15 +103,20 @@ public class PanelGame extends JPanel implements KontrakGameView {
     private static final BufferedImage PENYEMBUR_LUMPUH = muatGambar("destroyer_penyembur_lumpuh");
     private static final BufferedImage PENEMBAK_LUMPUH = muatGambar("destroyer_penembak_lumpuh");
     private static final BufferedImage SPESIAL_LUMPUH = muatGambar("destroyer_spesial_lumpuh");
+    // Bantuan udara, tampak atas menghadap kanan. Helikopter: rotor 2 bilah berputar 45° per frame (4 frame = 180° =
+    // satu siklus karena bilahnya simetris). Pesawat: 2 frame baling-baling mesin. Frame dipilih dari jam, seperti api.
+    private static final BufferedImage[] HELIKOPTER = muatFrame("helikopter_", 4);
+    private static final BufferedImage[] PESAWAT = muatFrame("pesawat_", 2);
+    private static final int MS_PER_FRAME_BALING = 60;
 
     // Sprite digambar SKALA kali ukuran aslinya; jari-jari tampil objek = radius × SKALA (lihat KontrakGamePresenter).
     private static final int SKALA = KontrakGamePresenter.SKALA_TAMPIL;
 
     // Siklus jalan 4 langkah memakai indeks array animasi: diam, kaki kiri, diam, kaki kanan.
-    private static final int[] URUTAN_LANGKAH = {0, 1, 0, 2};
+    static final int[] URUTAN_LANGKAH = {0, 1, 0, 2}; // package-private: dipakai juga PanelMenu
     // Ganti langkah tiap 8 px ditempuh: frame mengikuti jarak, bukan waktu, jadi unit cepat melangkah lebih cepat
     // dan unit yang berhenti otomatis berhenti melangkah.
-    private static final double PIKSEL_PER_LANGKAH = 8;
+    static final double PIKSEL_PER_LANGKAH = 8;
 
     // Animasi api: 6 frame bergiliran, tiap frame tampil MS_PER_FRAME_API milidetik.
     private static final int MS_PER_FRAME_API = 100;
@@ -128,10 +130,28 @@ public class PanelGame extends JPanel implements KontrakGameView {
     // Dimuat sekali; tiap pemakai hanya deriveFont(ukuran). Dialog ringkasan tetap monospace agar kolom angka rata.
     private static final Font FONT_HUD = PanelMenu.muatFont();
 
-    // Hiasan HUD (Pixelwright), digambar 2×: papan kayu HUD 215×76, papan kartu bantuan 160×26, dan strip 9 ikon
-    // 10×10 berjajar ke kanan (indeks IKON_*). File hilang → null, HUD kembali ke kotak hitam transparan.
-    private static final BufferedImage HUD_PAPAN = muatGambar("hud_papan");
-    private static final BufferedImage HUD_KARTU = muatGambar("hud_kartu");
+    // HUD (desain Dani). Panel memakai sprite papan kayu (PAPAN_* di bawah); warna HUD_* di sini dipakai
+    // gambarPanel sebagai cadangan bila sprite hilang, dan untuk bar. Teks HUD memakai font piksel Upheaval TT (lihat assets/KREDIT.md) agar segaya dengan sprite.
+    private static final Font FONT_PIKSEL = PanelMenu.muatFont("assets/fonts/upheaval-tt-brk.upheaval-tt-brk.ttf");
+    private static final Color HUD_ISI = new Color(0x562D09);           // isi panel coklat tua
+    private static final Color HUD_BINGKAI = new Color(0xB58255);       // bingkai kayu terang 3 px
+    private static final Color HUD_BINGKAI_DALAM = new Color(0x916139); // garis kayu 1 px di dalam bingkai
+    private static final Color HUD_BAR_KOSONG = new Color(0x7D5726);    // bagian bar yang belum terisi
+    private static final Color HUD_KUNING = new Color(0xFFFF00);        // label destroyer & api
+    private static final Color WARNA_HP = new Color(60, 220, 60);       // bar hutan/bunker, sama dengan bar HP unit
+    // Tata letak HUD atas (koordinat peta). Bawah 168 px: pohon mulai y ±170, jadi HUD atas tidak menutup pohon.
+    private static final Rectangle PANEL_WAVE = new Rectangle(19, 16, 344, 56);
+    private static final Rectangle PANEL_STAT = new Rectangle(19, 88, 344, 80);
+    private static final Rectangle PANEL_RANK = new Rectangle(379, 16, 640, 56);
+    // Papan kayu berpaku gaya hud_papan (Pixelwright), satu sprite per ukuran panel (sprite × 2 = ukuran panel),
+    // agar bingkai dan pakunya tidak ikut melar. File hilang → gambarPapan memakai gambarPanel polos.
+    private static final BufferedImage PAPAN_WAVE = muatGambar("papan_wave");
+    private static final BufferedImage PAPAN_STAT = muatGambar("papan_stat");
+    private static final BufferedImage PAPAN_RANK = muatGambar("papan_rank");
+    private static final BufferedImage PAPAN_STATUS = muatGambar("papan_status");
+    private static final BufferedImage PAPAN_KARTU = muatGambar("papan_kartu");
+
+    // Strip 9 ikon 10×10 (Pixelwright) berjajar ke kanan, indeks IKON_*. File hilang → null, ikon dilewati.
     private static final BufferedImage HUD_IKON = muatGambar("hud_ikon");
     private static final int UKURAN_IKON = 10;
     private static final int IKON_ACHIEVEMENT = 0;
@@ -144,15 +164,58 @@ public class PanelGame extends JPanel implements KontrakGameView {
     private static final int IKON_HELIKOPTER = 7;
     private static final int IKON_PESAWAT = 8;
 
+    // Strip simbol pangkat 16×16 (Pixelwright), satu sel per Pangkat sesuai ordinal(). File hilang → medali IKON_PANGKAT.
+    private static final BufferedImage SIMBOL_PANGKAT = muatGambar("pangkat");
+    private static final int UKURAN_SIMBOL_PANGKAT = 16;
+
+    // Font, garis, dan warna yang dipakai tiap frame dibuat sekali di sini, bukan di paintComponent: deriveFont,
+    // new BasicStroke, dan new Color di sana membuat puluhan objek baru per frame (±60 frame
+    // per detik) yang langsung jadi sampah dan harus dibersihkan garbage collector.
+    private static final Font FONT_PIKSEL_15 = FONT_PIKSEL.deriveFont(15f);
+    private static final Font FONT_PIKSEL_18 = FONT_PIKSEL.deriveFont(18f);
+    private static final Font FONT_PIKSEL_20 = FONT_PIKSEL.deriveFont(20f);
+    private static final Font FONT_PIKSEL_22 = FONT_PIKSEL.deriveFont(22f);
+    private static final Font FONT_PIKSEL_30 = FONT_PIKSEL.deriveFont(30f);
+    private static final Font FONT_PIKSEL_40 = FONT_PIKSEL.deriveFont(40f);
+    private static final Font FONT_PIKSEL_44 = FONT_PIKSEL.deriveFont(44f);
+    private static final Font FONT_HUD_12 = FONT_HUD.deriveFont(12f);
+    private static final Font FONT_HUD_14 = FONT_HUD.deriveFont(14f);
+    private static final Font FONT_HUD_20 = FONT_HUD.deriveFont(20f);
+    private static final Font FONT_HUD_40 = FONT_HUD.deriveFont(40f);
+    // Garis (stroke) per ketebalan. BULAT = ujung & sambungan bulat (crosshair, busur perisai).
+    private static final BasicStroke GARIS_1 = new BasicStroke(1);
+    private static final BasicStroke GARIS_2 = new BasicStroke(2);
+    private static final BasicStroke GARIS_4 = new BasicStroke(4);
+    private static final BasicStroke GARIS_BULAT_2 = new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    private static final BasicStroke GARIS_BULAT_3 = new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    private static final BasicStroke GARIS_BULAT_4 = new BasicStroke(4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    // Putus-putus 8 px garis, 6 px celah: lintasan Pesawat saat membidik.
+    private static final BasicStroke GARIS_PUTUS = new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+            10, new float[] {8, 6}, 0);
+    // Warna semi-transparan (argumen ke-4 = alpha 0..255).
+    private static final Color WARNA_GELAP_LAYAR = new Color(0, 0, 0, 150);      // menggelapkan peta: jeda & Game Over
+    private static final Color WARNA_GARIS_TARGET = new Color(255, 255, 255, 120); // garis warrior → target
+    private static final Color WARNA_JANGKAUAN = new Color(255, 255, 255, 70);    // lingkaran jangkauan warrior
+    private static final Color WARNA_BAYANGAN = new Color(0, 0, 0, 70);           // bayangan bantuan udara
+    private static final Color WARNA_LATAR_LENCANA = new Color(0, 0, 0, 170);     // latar lencana bebas/total
+    private static final Color WARNA_KILAU = new Color(255, 255, 255, 220);       // kilau perisai kebal
+    private static final Color WARNA_AREA_SIRAM = new Color(120, 200, 255, 70);   // = WARNA_AIR, area siram bantuan
+    private static final Color WARNA_BIDIKAN = new Color(120, 200, 255, 60);      // = WARNA_AIR, isi bidikan kartu
+
     private static final double JARAK_PARTIKEL = 8; // px antar partikel; sprite tampil 16 px, jadi saling tumpang = aliran rapat
     private static final int MS_ALIR = 100;         // waktu partikel maju sejauh JARAK_PARTIKEL (= 80 px/detik)
 
     private final JendelaUtama jendela;
+    private final PemutarSuara pemutar; // milik JendelaUtama, dipakai bersama PanelMenu
     private final KontrakGamePresenter presenter;
 
     // Ditulis thread game, dibaca EDT; volatile agar referensi baru langsung terlihat.
     private volatile List<ObjekGame> salinanObjek = new ArrayList<>();
     private volatile DataPermainan data;
+
+    // Cache latar peta yang sudah diperbesar ke ukuran piksel layar (lihat gambarLatarTerskala).
+    // Hanya dibaca & ditulis paintComponent di EDT, jadi tidak perlu volatile.
+    private BufferedImage latarTerskala;
 
     // Riak di titik klik (koordinat peta). Ditulis mousePressed dan dibaca paintComponent, keduanya di EDT,
     // jadi tidak perlu volatile. Ini murni state tampilan, bukan state game, maka disimpan di View.
@@ -163,23 +226,68 @@ public class PanelGame extends JPanel implements KontrakGameView {
 
     private static final Color WARNA_PENANDA = new Color(255, 235, 60);
 
-    // Kartu bantuan udara berjajar di pita atas, kanan HUD (x 450–1100, kiri Bunker Eco Warrior di x ≥ 1136): area itu
-    // bebas pohon (pohon mulai y = 180), jadi klik kartu tidak pernah menutupi objek yang bisa diklik. Koordinat peta.
-    private static final int KARTU_X = 450;
-    private static final int KARTU_LEBAR = 320;
-    private static final int KARTU_JARAK = 330; // lebar + celah 10 px
+    // HUD bawah mulai dari pojok (HUD_BAWAH_X, HUD_BAWAH_Y): kartu bantuan udara berjajar, lalu panel status
+    // hutan/bunker. Presenter tidak menumbuhkan pohon di pojok itu, jadi kartu tidak menutupi objek yang bisa diklik.
+    private static final int HUD_BAWAH_ATAS = KontrakGamePresenter.HUD_BAWAH_Y + 4;
+    private static final int KARTU_X = KontrakGamePresenter.HUD_BAWAH_X + 3;
+    private static final int KARTU_LEBAR = 70; // genap: 2 × sprite papan_kartu (35 × 43)
+    private static final int KARTU_JARAK = 90; // lebar + celah 20 px
+    private static final int HUD_BAWAH_TINGGI = 86;
+    private static final Rectangle PANEL_STATUS = new Rectangle(
+            KARTU_X + JenisBantuan.values().length * KARTU_JARAK, HUD_BAWAH_ATAS, 344, HUD_BAWAH_TINGGI);
 
     /** Kotak kartu ke-i (urutan DataPermainan.getKartuBantuan = urutan JenisBantuan). */
     private static Rectangle kotakKartu(int i) {
-        return new Rectangle(KARTU_X + i * KARTU_JARAK, 10, KARTU_LEBAR, 52);
+        return new Rectangle(KARTU_X + i * KARTU_JARAK, HUD_BAWAH_ATAS, KARTU_LEBAR, HUD_BAWAH_TINGGI);
     }
 
     // Posisi mouse (koordinat peta) untuk lingkaran bidik. Ditulis mouseMoved, dibaca paintComponent, keduanya EDT.
     private int mouseX;
     private int mouseY;
 
-    public PanelGame(JendelaUtama jendela) {
+    // Menu jeda (Esc). Ditulis tampilkanJeda (EDT maupun thread game saat mulai), dibaca EDT → volatile.
+    // Menu digambar sendiri di paintComponent (bukan JButton), sama seperti kartu bantuan: satu panel, satu skala.
+    private volatile boolean dijeda;
+    private static final Rectangle KOTAK_JEDA = new Rectangle(460, 220, 360, 252); // 2 × sprite papan_jeda (180 × 126)
+    private static final BufferedImage PAPAN_JEDA = muatGambar("papan_jeda");
+    private static final Rectangle TOMBOL_LANJUT = new Rectangle(500, 300, 280, 46);
+    private static final Rectangle TOMBOL_KELUAR = new Rectangle(500, 362, 280, 46);
+    // Warna kayu sama dengan bingkai tabel menu (PanelMenu), agar menu jeda segaya dengan menu awal.
+    private static final Color WARNA_KAYU = new Color(0x7d6045);
+    private static final Color WARNA_KAYU_TERANG = new Color(0xa08158);
+    private static final Color WARNA_KAYU_GELAP = new Color(0x3e2a22);
+    private static final Color WARNA_EMAS = new Color(0xf3d27a);
+
+    // Layar Game Over (desain Dani): menggantikan dialog ringkasan + langsung ke menu. Digambar sendiri di
+    // atas peta terakhir. Ditulis tampilkanRingkasan (thread game) dan dibaca EDT → volatile; selesai ditulis
+    // PALING AKHIR, sehingga saat EDT melihat selesai = true, alasan & tersimpan yang ditulis sebelumnya ikut terlihat.
+    private volatile String alasanAkhir;
+    private volatile boolean tersimpanAkhir;
+    private volatile boolean selesai;
+    private volatile long waktuSelesaiNano;
+    // Input diabaikan sebentar setelah layar muncul: pemain yang sedang rajin mengklik target (atau menahan Space)
+    // tidak langsung terlempar ke menu sebelum sempat membaca hasilnya.
+    private static final long JEDA_INPUT_SELESAI_NANO = 700_000_000L;
+    // Tata letak mengikuti desain 1920×1080 Dani dibagi 1,5 (koordinat peta). Lebar 908 = tombol 454 px × 2.
+    // Ukuran tiap panel = ukuran sprite papannya × 2, jadi dibulatkan ke bilangan genap.
+    private static final Rectangle PANEL_JUDUL = new Rectangle(186, 95, 908, 112);
+    private static final Rectangle PANEL_HASIL = new Rectangle(186, 227, 664, 300);
+    private static final Rectangle PANEL_PANGKAT = new Rectangle(868, 227, 226, 300);
+    // Papan kayu berpaku gaya hud_papan (Pixelwright), satu sprite per ukuran panel agar bingkai tidak ikut melar.
+    private static final BufferedImage PAPAN_JUDUL = muatGambar("papan_judul");
+    private static final BufferedImage PAPAN_HASIL = muatGambar("papan_hasil");
+    private static final BufferedImage PAPAN_PANGKAT = muatGambar("papan_pangkat");
+    private static final BufferedImage TOMBOL_MENU = muatGambar("tombol_menu_utama");
+    private static final BufferedImage TOMBOL_MENU_HOVER = muatGambar("tombol_menu_utama_hover");
+    private static final Rectangle TOMBOL_MENU_UTAMA = new Rectangle(186, 548, 908, 68);
+
+    /**
+     * Membuat Presenter game (View yang membuat Presenter, seperti contoh MVP dosen), lalu memasang input:
+     * klik kiri & gerak mouse (koordinat layar diubah ke koordinat peta) serta tombol Space, Esc, dan tombol kartu.
+     */
+    public PanelGame(JendelaUtama jendela, PemutarSuara pemutar) {
         this.jendela = jendela;
+        this.pemutar = pemutar;
         this.presenter = new GamePresenterImpl(this);
         setPreferredSize(new Dimension(KontrakGamePresenter.LEBAR_PETA, KontrakGamePresenter.TINGGI_PETA));
 
@@ -192,6 +300,22 @@ public class PanelGame extends JPanel implements KontrakGameView {
                     double skala = skala();
                     int x = (int) (e.getX() / skala);
                     int y = (int) (e.getY() / skala);
+                    if (selesai) {
+                        // Permainan sudah berhenti: hanya tombol "kembali ke menu" yang berefek.
+                        if (TOMBOL_MENU_UTAMA.contains(x, y)) {
+                            kembaliKeMenu();
+                        }
+                        return;
+                    }
+                    if (dijeda) {
+                        // Saat jeda hanya tombol menu jeda yang bisa diklik; klik = tombol keyboard yang sama.
+                        if (TOMBOL_LANJUT.contains(x, y)) {
+                            presenter.tombolDitekan(KontrakGamePresenter.TOMBOL_JEDA);
+                        } else if (TOMBOL_KELUAR.contains(x, y)) {
+                            presenter.tombolDitekan(' ');
+                        }
+                        return;
+                    }
                     DataPermainan d = data;
                     if (d != null) {
                         List<KartuBantuan> kartu = d.getKartuBantuan();
@@ -216,12 +340,16 @@ public class PanelGame extends JPanel implements KontrakGameView {
                 double skala = skala();
                 mouseX = (int) (e.getX() / skala);
                 mouseY = (int) (e.getY() / skala);
+                if (selesai) {
+                    repaint(); // loop game sudah berhenti, jadi sorotan tombol perlu repaint sendiri
+                }
             }
         });
 
         // Key Bindings WHEN_IN_FOCUSED_WINDOW: tetap jalan walau fokus keyboard tidak di panel ini
         // (KeyListener hanya menerima event saat panel memegang fokus).
         ikatTombol("SPACE", ' ');
+        ikatTombol("ESCAPE", KontrakGamePresenter.TOMBOL_JEDA);
         for (JenisBantuan jenis : JenisBantuan.values()) {
             // KeyStroke memakai nama tombol huruf kapital ("H", "P"); presenter menerima huruf kecil.
             ikatTombol(String.valueOf(Character.toUpperCase(jenis.getTombol())), jenis.getTombol());
@@ -234,7 +362,11 @@ public class PanelGame extends JPanel implements KontrakGameView {
         getActionMap().put(namaTombol, new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                presenter.tombolDitekan(karakter);
+                if (!selesai) {
+                    presenter.tombolDitekan(karakter);
+                } else if (karakter == ' ') {
+                    kembaliKeMenu(); // di layar Game Over, Space = tombol "kembali ke menu"; tombol lain diabaikan
+                }
             }
         });
     }
@@ -260,7 +392,7 @@ public class PanelGame extends JPanel implements KontrakGameView {
     }
 
     /** <awalan>0.png … <awalan>(jumlah-1).png, mis. api_0 … api_5. */
-    private static BufferedImage[] muatFrame(String awalan, int jumlah) {
+    static BufferedImage[] muatFrame(String awalan, int jumlah) {
         BufferedImage[] frame = new BufferedImage[jumlah];
         for (int i = 0; i < jumlah; i++) {
             frame[i] = muatGambar(awalan + i);
@@ -290,8 +422,46 @@ public class PanelGame extends JPanel implements KontrakGameView {
     }
 
     /** <nama>.png (diam) + <nama>_jalan1.png + <nama>_jalan2.png. */
-    private static BufferedImage[] muatAnimasiJalan(String nama) {
+    static BufferedImage[] muatAnimasiJalan(String nama) {
         return new BufferedImage[] {muatGambar(nama), muatGambar(nama + "_jalan1"), muatGambar(nama + "_jalan2")};
+    }
+
+    /**
+     * Menggambar gambar latar opaque ke kotak (x, y, lebar, tinggi) dalam koordinat g2 saat ini, lewat cache yang
+     * sudah diperbesar ke ukuran piksel layar. Optimasi: memperbesar latar 640×368 ke layar penuh tiap frame
+     * memakan ±70% waktu paintComponent (uji render offscreen 1920×1080: 3,6 dari 5,1 ms). Dengan cache, pembesaran
+     * hanya terjadi sekali tiap ukuran panel berubah; tiap frame cukup menyalin piksel 1:1 (tanpa skala).
+     * Skala layar Windows (mis. 125%) ikut dihitung dari transform g2, jadi cache tepat seukuran piksel layar.
+     * Package-private: dipakai juga PanelMenu.
+     *
+     * @param cache cache dari pemanggilan sebelumnya (boleh null)
+     * @return cache yang dipakai: sama jika ukurannya masih cocok, baru jika ukuran berubah; simpan untuk frame berikutnya
+     */
+    static BufferedImage gambarLatarTerskala(Graphics2D g2, BufferedImage img, BufferedImage cache,
+            int x, int y, int lebar, int tinggi) {
+        AffineTransform awal = g2.getTransform();
+        // Ukuran kotak tujuan dalam piksel layar = ukuran di koordinat g2 × skala transform-nya.
+        int lebarPiksel = (int) Math.ceil(lebar * awal.getScaleX());
+        int tinggiPiksel = (int) Math.ceil(tinggi * awal.getScaleY());
+        if (lebarPiksel <= 0 || tinggiPiksel <= 0) {
+            return cache; // panel belum punya ukuran (belum tampil): tidak ada yang perlu digambar
+        }
+        if (cache == null || cache.getWidth() != lebarPiksel || cache.getHeight() != tinggiPiksel) {
+            // TYPE_INT_RGB (tanpa alpha): kedua latar opaque, dan menyalin gambar opaque adalah jalur tercepat Java2D.
+            cache = new BufferedImage(lebarPiksel, tinggiPiksel, BufferedImage.TYPE_INT_RGB);
+            Graphics2D gc = cache.createGraphics();
+            // Nearest neighbor: piksel pixel art diperbesar jadi kotak tajam, tidak dihaluskan jadi buram.
+            gc.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            gc.drawImage(img, 0, 0, lebarPiksel, tinggiPiksel, null);
+            gc.dispose();
+        }
+        // Titik (x, y) diubah ke piksel layar, lalu transform diganti translasi murni agar cache disalin tanpa skala.
+        double kiri = awal.getTranslateX() + x * awal.getScaleX();
+        double atas = awal.getTranslateY() + y * awal.getScaleY();
+        g2.setTransform(AffineTransform.getTranslateInstance(Math.round(kiri), Math.round(atas)));
+        g2.drawImage(cache, 0, 0, null);
+        g2.setTransform(awal); // dipulihkan: gambar berikutnya kembali memakai skala semula
+        return cache;
     }
 
     /**
@@ -325,6 +495,7 @@ public class PanelGame extends JPanel implements KontrakGameView {
     public void mulai(String username) {
         salinanObjek = new ArrayList<>(); // jangan sempat menggambar sisa permainan sebelumnya
         data = null;
+        selesai = false;
         presenter.mulai(username);
     }
 
@@ -339,11 +510,15 @@ public class PanelGame extends JPanel implements KontrakGameView {
         double skala = skala();
         g2.scale(skala, skala); // sejak sini semua koordinat memakai ukuran peta 1280 × 720
 
-        // Warna polos tetap dipakai sebagai cadangan bila latar_peta.png gagal dibaca (LATAR null).
-        g2.setColor(WARNA_TANAH);
-        g2.fillRect(0, 0, KontrakGamePresenter.LEBAR_PETA, KontrakGamePresenter.TINGGI_PETA);
         if (LATAR != null) {
-            g2.drawImage(LATAR, 0, 0, LATAR.getWidth() * SKALA, LATAR.getHeight() * SKALA, null);
+            // Lewat cache yang sudah diperbesar (lihat gambarLatarTerskala). Latar menutup seluruh panel, jadi
+            // fillRect warna polos tidak perlu lagi: menghemat satu isian layar penuh tiap frame.
+            latarTerskala = gambarLatarTerskala(g2, LATAR, latarTerskala, 0, 0,
+                    LATAR.getWidth() * SKALA, LATAR.getHeight() * SKALA);
+        } else {
+            // Warna polos sebagai cadangan bila latar_peta.png gagal dibaca (LATAR null).
+            g2.setColor(WARNA_TANAH);
+            g2.fillRect(0, 0, KontrakGamePresenter.LEBAR_PETA, KontrakGamePresenter.TINGGI_PETA);
         }
 
         // Dibaca sekali ke variabel lokal: thread game bisa mengganti referensinya kapan saja.
@@ -358,6 +533,12 @@ public class PanelGame extends JPanel implements KontrakGameView {
                 bunkerWarrior = b;
             }
         }
+        if (selesai && d != null) {
+            // Peta terakhir tetap tampil di belakang; HUD, penanda, dan menu jeda tidak digambar lagi.
+            gambarLayarSelesai(g2, d);
+            g2.dispose();
+            return;
+        }
         // Di atas semua objek agar penanda tidak tertutup pohon/unit, tapi di bawah HUD.
         gambarPenandaTarget(g2, objek);
         gambarRiakKlik(g2);
@@ -369,15 +550,176 @@ public class PanelGame extends JPanel implements KontrakGameView {
             if (membidik != null) {
                 gambarBidikan(g2, membidik.getBantuan());
             }
-            gambarHud(g2, d, bunkerWarrior);
+            gambarHud(g2, d, bunkerWarrior, objek);
             List<KartuBantuan> kartu = d.getKartuBantuan();
             for (int i = 0; i < kartu.size(); i++) {
                 gambarKartuBantuan(g2, kartu.get(i), kotakKartu(i));
             }
         }
+        if (dijeda) {
+            gambarMenuJeda(g2); // paling akhir: menutupi peta, HUD, dan kartu
+        }
         g2.dispose();
     }
 
+    /**
+     * Layar Game Over: judul + alasan berhenti, rincian hasil sesi (kiri), pangkat sesudah sesi (kanan), dan tombol
+     * kembali ke menu. Panel memakai gambarPanel & font piksel yang sama dengan HUD agar segaya.
+     */
+    private void gambarLayarSelesai(Graphics2D g2, DataPermainan d) {
+        // Peta terakhir digelapkan (hitam semi-transparan, sama dengan menu jeda) agar perhatian ke panel hasil.
+        g2.setColor(WARNA_GELAP_LAYAR);
+        g2.fillRect(0, 0, KontrakGamePresenter.LEBAR_PETA, KontrakGamePresenter.TINGGI_PETA);
+
+        // Judul: bendera di kedua sisi (kiri dicerminkan) seperti panel WAVE di HUD.
+        Rectangle j = PANEL_JUDUL;
+        gambarPapan(g2, PAPAN_JUDUL, j);
+        int tengah = j.x + j.width / 2;
+        gambarIkon(g2, IKON_WAVE, tengah - 300, j.y + 15, -3);
+        gambarIkon(g2, IKON_WAVE, tengah + 270, j.y + 15, 3);
+        g2.setFont(FONT_PIKSEL_44);
+        g2.setColor(HUD_KUNING);
+        gambarTeksTengah(g2, "GAME OVER", tengah, j.y + 45);
+        g2.setFont(FONT_PIKSEL_22);
+        g2.setColor(Color.WHITE);
+        String alasan = alasanAkhir;
+        gambarTeksTengah(g2, alasan != null ? alasan.toUpperCase() : "PERMAINAN DIHENTIKAN", tengah, j.y + 84);
+
+        // Rincian hasil: label putih di kiri, ikon, angka rata kanan. Total = achievement di database sesudah sesi ini.
+        Rectangle h = PANEL_HASIL;
+        gambarPapan(g2, PAPAN_HASIL, h);
+        g2.setFont(FONT_PIKSEL_30);
+        int sesi = d.hitungAchievement();
+        gambarBarisHasil(g2, h, IKON_WAVE, "WAVE DICAPAI", String.valueOf(d.getNomorWave()), h.y + 43, Color.WHITE);
+        gambarBarisHasil(g2, h, IKON_DESTROYER, "DESTROYER MUSNAH", String.valueOf(d.getJumlahDestroyer()),
+                h.y + 85, Color.WHITE);
+        gambarBarisHasil(g2, h, IKON_FIRE, "API DIPADAMKAN", String.valueOf(d.getJumlahFire()), h.y + 127, Color.WHITE);
+        gambarBarisHasil(g2, h, IKON_ACHIEVEMENT, "ACHIEVEMENT SESI", String.valueOf(sesi), h.y + 169, Color.WHITE);
+        // DB gagal → nilai sesi tidak tercatat: total & pangkat tetap nilai lama, pemain diberi tahu dengan teks merah.
+        boolean tersimpan = tersimpanAkhir;
+        int total = d.getAchievementTotal() + (tersimpan ? sesi : 0);
+        gambarBarisHasil(g2, h, -1, "TOTAL ACHIEVEMENT", tersimpan ? String.valueOf(total) : "GAGAL DISIMPAN",
+                h.y + 262, tersimpan ? Color.WHITE : WARNA_BAHAYA);
+
+        // Pangkat sesudah sesi. Judul berganti jika pangkat naik (bonusnya berlaku di permainan berikutnya).
+        Rectangle p = PANEL_PANGKAT;
+        gambarPapan(g2, PAPAN_PANGKAT, p);
+        int tp = p.x + p.width / 2;
+        Pangkat sekarang = Pangkat.dari(total);
+        g2.setColor(HUD_KUNING);
+        String judul = sekarang != d.getPangkat() ? "NAIK PANGKAT!" : "PANGKAT";
+        g2.setFont(fontMuat(g2, judul, 30f, p.width - 36));
+        gambarTeksTengah(g2, judul, tp, p.y + 40);
+        // Cahaya jingga di belakang simbol: gradasi radial dari jingga semi-transparan ke transparan.
+        int cy = p.y + 126;
+        g2.setPaint(new RadialGradientPaint(tp, cy, 80, new float[] {0f, 1f},
+                new Color[] {new Color(243, 154, 58, 120), new Color(243, 154, 58, 0)}));
+        g2.fillOval(tp - 80, cy - 80, 160, 160);
+        int ukuran = UKURAN_SIMBOL_PANGKAT * 7; // 112 px
+        if (SIMBOL_PANGKAT != null) {
+            int sx = sekarang.ordinal() * UKURAN_SIMBOL_PANGKAT;
+            g2.drawImage(SIMBOL_PANGKAT, tp - ukuran / 2, cy - ukuran / 2, tp + ukuran / 2, cy + ukuran / 2,
+                    sx, 0, sx + UKURAN_SIMBOL_PANGKAT, UKURAN_SIMBOL_PANGKAT, null);
+        } else {
+            gambarIkon(g2, IKON_PANGKAT, tp - 50, cy - 50, 10);
+        }
+        String nama = namaEnum(sekarang).toUpperCase();
+        g2.setColor(Color.WHITE);
+        g2.setFont(fontMuat(g2, nama, 30f, p.width - 36));
+        gambarTeksTengah(g2, nama, tp, p.y + 232);
+        Pangkat berikut = sekarang.berikutnya();
+        String progres = berikut == null ? "MAKS" : total + "/" + berikut.getSyaratAchievement();
+        double isi = berikut == null ? 1 : total / (double) berikut.getSyaratAchievement();
+        gambarBarHud(g2, p.x + 20, p.y + 244, p.width - 40, isi, WARNA_EMAS);
+        g2.setColor(WARNA_EMAS);
+        g2.setFont(FONT_PIKSEL_18);
+        gambarTeksTengah(g2, progres, tp, p.y + 274);
+
+        // Tombol sprite 454×34 digambar 2×; versi hover saat kursor di atasnya. File hilang → panel polos + teks.
+        Rectangle t = TOMBOL_MENU_UTAMA;
+        BufferedImage tombol = t.contains(mouseX, mouseY) ? TOMBOL_MENU_HOVER : TOMBOL_MENU;
+        if (tombol != null) {
+            g2.drawImage(tombol, t.x, t.y, t.width, t.height, null);
+        } else {
+            gambarPanel(g2, t, HUD_BINGKAI);
+            g2.setColor(Color.WHITE);
+            g2.setFont(FONT_PIKSEL_30);
+            gambarTeksTengah(g2, "KEMBALI KE MENU", tp, t.y + 45);
+        }
+    }
+
+    /** Sprite papan diregangkan ke kotak k (ukurannya tepat 2× sprite). File hilang → panel HUD polos. */
+    private void gambarPapan(Graphics2D g2, BufferedImage papan, Rectangle k) {
+        if (papan != null) {
+            g2.drawImage(papan, k.x, k.y, k.width, k.height, null);
+        } else {
+            gambarPanel(g2, k, HUD_BINGKAI);
+        }
+    }
+
+    /** Satu baris panel hasil; ikon < 0 = tanpa ikon. y = garis dasar teks. */
+    private void gambarBarisHasil(Graphics2D g2, Rectangle panel, int ikon, String label, String nilai, int y,
+            Color warnaNilai) {
+        g2.setColor(Color.WHITE);
+        g2.drawString(label, panel.x + 32, y);
+        if (ikon >= 0) {
+            gambarIkon(g2, ikon, panel.x + 491, y - 26, 3);
+        }
+        g2.setColor(warnaNilai);
+        g2.drawString(nilai, panel.x + panel.width - 26 - g2.getFontMetrics().stringWidth(nilai), y);
+    }
+
+    /** Font piksel sebesar ukuran, diperkecil 2 pt sekali sampai teks muat di lebarMaks (nama pangkat panjang). */
+    private static Font fontMuat(Graphics2D g2, String teks, float ukuran, int lebarMaks) {
+        Font f = FONT_PIKSEL.deriveFont(ukuran);
+        while (ukuran > 10 && g2.getFontMetrics(f).stringWidth(teks) > lebarMaks) {
+            ukuran -= 2;
+            f = FONT_PIKSEL.deriveFont(ukuran);
+        }
+        return f;
+    }
+
+    /** Layar digelapkan + papan kayu berisi judul dan dua tombol; tombol di bawah kursor disorot. */
+    private void gambarMenuJeda(Graphics2D g2) {
+        g2.setColor(WARNA_GELAP_LAYAR);
+        g2.fillRect(0, 0, KontrakGamePresenter.LEBAR_PETA, KontrakGamePresenter.TINGGI_PETA);
+
+        Rectangle k = KOTAK_JEDA;
+        gambarPapan(g2, PAPAN_JEDA, k);
+
+        g2.setFont(FONT_HUD_40);
+        g2.setColor(WARNA_EMAS);
+        gambarTeksTengah(g2, "JEDA", k.x + k.width / 2, k.y + 55);
+
+        gambarTombolJeda(g2, TOMBOL_LANJUT, "Lanjutkan  (Esc)");
+        gambarTombolJeda(g2, TOMBOL_KELUAR, "Kembali ke menu  (Space)");
+
+        g2.setFont(FONT_HUD_14);
+        g2.setColor(WARNA_KAYU_TERANG); // isi papan gelap: teks kayu terang agar terbaca
+        gambarTeksTengah(g2, "Hasil sesi tetap disimpan ke database", k.x + k.width / 2, k.y + k.height - 18);
+    }
+
+    /** Satu tombol menu jeda: kotak kayu berbingkai gelap; lebih terang dan teks putih saat kursor di atasnya. */
+    private void gambarTombolJeda(Graphics2D g2, Rectangle t, String teks) {
+        boolean disorot = t.contains(mouseX, mouseY);
+        g2.setColor(WARNA_KAYU_GELAP);
+        g2.fillRect(t.x, t.y, t.width, t.height);
+        g2.setColor(disorot ? WARNA_KAYU_TERANG : WARNA_KAYU);
+        g2.fillRect(t.x + 3, t.y + 3, t.width - 6, t.height - 6);
+        g2.setFont(FONT_HUD_20);
+        g2.setColor(disorot ? Color.WHITE : WARNA_EMAS);
+        gambarTeksTengah(g2, teks, t.x + t.width / 2, t.y + t.height / 2 + 7);
+    }
+
+    /** Teks rata tengah horizontal di x; y = garis dasar (baseline). */
+    private static void gambarTeksTengah(Graphics2D g2, String teks, int x, int y) {
+        g2.drawString(teks, x - g2.getFontMetrics().stringWidth(teks) / 2, y);
+    }
+
+    /**
+     * Satu objek peta. Jenisnya dibedakan dengan instanceof + pattern matching di sini (bukan method gambar di entity),
+     * agar Model tetap bebas dari Swing. Urutan cabang tidak penting karena kelas-kelasnya tidak saling mewarisi.
+     */
     private void gambarObjek(Graphics2D g2, ObjekGame o) {
         int x = (int) o.getX();
         int y = (int) o.getY();
@@ -400,21 +742,7 @@ public class PanelGame extends JPanel implements KontrakGameView {
                 gambarSprite(gk, BUNKER_WARRIOR_KILAT[nomorFrame], x, y, false);
                 gk.dispose();
             }
-            int setengahTinggi = gambar != null ? gambar.getHeight() * SKALA / 2 : r; // tepi atas/bawah sprite
-
-            // Label di bawah sprite, rata tengah; bayangan hitam 1 px agar tetap terbaca di atas rumput.
-            String label = milikWarrior ? "ECO WARRIOR" : "DESTROYER";
-            g2.setFont(FONT_HUD.deriveFont(12f));
-            int lx = x - g2.getFontMetrics().stringWidth(label) / 2;
-            int ly = Math.min(y + setengahTinggi + 8, KontrakGamePresenter.TINGGI_PETA - 4); // jangan keluar peta
-            g2.setColor(Color.BLACK);
-            g2.drawString(label, lx + 1, ly + 1);
-            g2.setColor(Color.WHITE);
-            g2.drawString(label, lx, ly);
-            if (milikWarrior) {
-                // Di atas puncak turbin, agar bar tidak menutupi atap.
-                gambarBarHp(g2, x - r, y - setengahTinggi - 8, r * 2, b.getHp(), b.getHpMaks());
-            }
+            // Label nama & bar HP di atas sprite dihapus: HP bunker sudah tampil di panel BUNKER HUD bawah.
         } else if (o instanceof Pohon p) {
             BufferedImage gambar = switch (p.getStatus()) {
                 case SEHAT -> POHON_SEHAT;
@@ -454,9 +782,7 @@ public class PanelGame extends JPanel implements KontrakGameView {
                 gambarUnit(g2, d, animasi, sasaran, x, y);
             }
             if (d.isKebal()) {
-                // Lingkaran putih tipis = baru keluar bunker, belum bisa disemprot.
-                g2.setColor(new Color(255, 255, 255, 200));
-                g2.drawOval(x - rt - 5, y - rt - 5, (rt + 5) * 2, (rt + 5) * 2);
+                gambarPerisaiKebal(g2, d, x, y, rt); // baru keluar bunker, belum bisa disemprot/diklik
             }
             if (d.getStatus() != StatusDestroyer.LUMPUH) {
                 gambarBarHp(g2, x - rt, y - rt - 7, rt * 2, d.getHp(), d.getHpMaks());
@@ -480,62 +806,100 @@ public class PanelGame extends JPanel implements KontrakGameView {
         }
     }
 
+    // Emas pucat: bukan biru (pihak warrior / crosshair Pemadam) dan bukan merah (peringatan bahaya).
+    private static final Color WARNA_KEBAL = new Color(255, 225, 140);
+    // Lapisan perisai = WARNA_KEBAL dengan alpha berbeda. Dibuat sekali di sini, bukan tiap frame per destroyer kebal.
+    private static final int RGB_KEBAL = WARNA_KEBAL.getRGB() & 0xFFFFFF; // RGB tanpa alpha
+    private static final Color[] WARNA_GRADASI_KEBAL = {             // isi: bening di tengah → alpha 0x60 di tepi
+        new Color(RGB_KEBAL, true), new Color(0x60 << 24 | RGB_KEBAL, true)};
+    private static final Color WARNA_SEGI_ENAM_KEBAL = new Color(0x70 << 24 | RGB_KEBAL, true);
+    private static final Color WARNA_TEPI_KEBAL = new Color(0xD0 << 24 | RGB_KEBAL, true);
+
     /**
-     * Bantuan udara, sementara bentuk geometris (sprite menyusul): bayangan di tanah = sedang terbang,
-     * lingkaran biru transparan = area siram selama menyiram, baling-baling berputar mengikuti jam.
-     * Putih bergaris biru = pihak Eco Warrior (biru bunker), beda jelas dari api dan destroyer.
+     * Perisai kebal spawn: gelembung energi di atas sprite destroyer selama Destroyer.isKebal().
+     * Lapisan (belakang → depan): isi gradasi radial (bening di tengah agar sprite tetap terlihat, pekat di tepi),
+     * segi enam tipis berputar pelan (kesan medan energi), tepi gelembung, kilau putih yang mengitari tepi,
+     * dan busur sisa waktu di luar gelembung yang menyusut searah jarum jam dari atas.
+     * Animasi dari fraksi sisa kebal (Model) dan jam: muncul membesar 60% → 100% di ±7% awal,
+     * berkedip di 25% akhir sebagai tanda destroyer segera bisa diklik.
+     */
+    private void gambarPerisaiKebal(Graphics2D g2, Destroyer d, int x, int y, int rt) {
+        double f = d.getFraksiKebal(); // 1 = baru keluar → 0 = habis
+        long ms = System.currentTimeMillis();
+        if (f < 0.25 && ms / 90 % 2 == 0) {
+            return; // fase "mati" kedipan, tiap 90 ms
+        }
+        double skalaMuncul = f > 0.93 ? 0.6 + 0.4 * (1 - f) / 0.07 : 1;
+        int r = (int) ((rt + 6) * skalaMuncul);
+
+        Graphics2D gp = (Graphics2D) g2.create(); // salinan: paint & stroke tidak terbawa ke objek berikutnya
+        gp.setPaint(new RadialGradientPaint(x, y, r, new float[] {0.55f, 1f},
+                WARNA_GRADASI_KEBAL));
+        gp.fillOval(x - r, y - r, r * 2, r * 2);
+
+        Path2D segiEnam = new Path2D.Double();
+        double putar = Math.toRadians(ms / 20 % 360);
+        for (int i = 0; i < 6; i++) {
+            double sudut = putar + i * Math.PI / 3;
+            double px = x + (r - 2) * Math.cos(sudut);
+            double py = y + (r - 2) * Math.sin(sudut);
+            if (i == 0) {
+                segiEnam.moveTo(px, py);
+            } else {
+                segiEnam.lineTo(px, py);
+            }
+        }
+        segiEnam.closePath();
+        gp.setStroke(GARIS_1);
+        gp.setColor(WARNA_SEGI_ENAM_KEBAL);
+        gp.draw(segiEnam);
+
+        gp.setStroke(GARIS_2);
+        gp.setColor(WARNA_TEPI_KEBAL);
+        gp.drawOval(x - r, y - r, r * 2, r * 2);
+
+        gp.setStroke(GARIS_BULAT_3);
+        gp.setColor(WARNA_KILAU);
+        gp.draw(new Arc2D.Double(x - r + 3, y - r + 3, (r - 3) * 2, (r - 3) * 2, ms / 4 % 360, 40, Arc2D.OPEN));
+
+        int rw = r + 4;
+        gp.setStroke(GARIS_BULAT_2);
+        gp.setColor(WARNA_KEBAL);
+        gp.draw(new Arc2D.Double(x - rw, y - rw, rw * 2, rw * 2, 90, -360 * f, Arc2D.OPEN)); // negatif = searah jarum jam
+        gp.dispose();
+    }
+
+    /**
+     * Bantuan udara: bayangan di tanah = sedang terbang, lingkaran biru transparan = area siram selama menyiram,
+     * lalu sprite (putih bergaris biru = pihak Eco Warrior, beda jelas dari api dan destroyer).
      */
     private void gambarBantuan(Graphics2D g2, BantuanUdara b, int x, int y, int rt) {
         if (b.sedangMenyiram()) {
             int rs = (int) b.getRadiusSiram();
-            g2.setColor(new Color(WARNA_AIR.getRed(), WARNA_AIR.getGreen(), WARNA_AIR.getBlue(), 70));
+            g2.setColor(WARNA_AREA_SIRAM);
             g2.fillOval(x - rs, y - rs, rs * 2, rs * 2);
         }
-        g2.setColor(new Color(0, 0, 0, 70));
+        g2.setColor(WARNA_BAYANGAN);
         g2.fillOval(x - rt + 12, y + rt / 2 + 14, rt * 2, rt / 2);
 
+        long langkah = System.currentTimeMillis() / MS_PER_FRAME_BALING;
         if (b instanceof Pesawat p) {
-            gambarPesawat(g2, p, x, y, rt);
+            gambarPesawat(g2, p, PESAWAT[(int) (langkah % PESAWAT.length)], x, y);
             return;
         }
-        // Helikopter. Ekor di sisi belakang (berlawanan arah hadap), lalu badan di atasnya.
-        int arahEkor = b.isMenghadapKiri() ? 1 : -1;
-        g2.setStroke(new BasicStroke(5));
-        g2.setColor(WARNA_BUNKER_WARRIOR);
-        g2.drawLine(x, y, x + arahEkor * rt * 2, y - 6);
-        g2.setColor(Color.WHITE);
-        g2.fillOval(x - rt, y - rt * 2 / 3, rt * 2, rt * 4 / 3);
-        g2.setStroke(new BasicStroke(3));
-        g2.setColor(WARNA_BUNKER_WARRIOR);
-        g2.drawOval(x - rt, y - rt * 2 / 3, rt * 2, rt * 4 / 3);
-
-        // Baling-baling: dua bilah bersilangan, satu putaran per 500 ms.
-        double sudut = System.currentTimeMillis() % 500 / 500.0 * Math.PI * 2;
-        int dx = (int) (Math.cos(sudut) * rt * 1.5);
-        int dy = (int) (Math.sin(sudut) * rt * 1.5);
-        g2.setColor(Color.DARK_GRAY);
-        g2.drawLine(x - dx, y - dy, x + dx, y + dy);
-        g2.drawLine(x + dy, y - dx, x - dy, y + dx);
-        g2.setStroke(new BasicStroke(1));
+        // Helikopter hanya menghadap kiri/kanan (melayang di titik siram), jadi cukup dicerminkan seperti unit darat.
+        gambarSprite(g2, HELIKOPTER[(int) (langkah % HELIKOPTER.length)], x, y, b.isMenghadapKiri());
     }
 
     /**
-     * Pesawat digambar menghadap kanan lalu diputar searah terbang: g2.rotate memutar sistem koordinat di sekitar
-     * (x, y), jadi bentuknya cukup ditulis untuk satu arah. Transform disimpan dan dipulihkan agar objek berikutnya
+     * Sprite pesawat menghadap kanan lalu diputar searah terbang: g2.rotate memutar sistem koordinat di sekitar
+     * (x, y), jadi gambarnya cukup satu arah. Transform disimpan dan dipulihkan agar objek berikutnya
      * tidak ikut terputar.
      */
-    private void gambarPesawat(Graphics2D g2, Pesawat p, int x, int y, int rt) {
+    private void gambarPesawat(Graphics2D g2, Pesawat p, BufferedImage img, int x, int y) {
         AffineTransform awal = g2.getTransform();
         g2.rotate(Math.atan2(p.getArahY(), p.getArahX()), x, y);
-        g2.setColor(WARNA_BUNKER_WARRIOR);
-        g2.fillRect(x - rt / 4, y - rt * 3 / 2, rt / 2, rt * 3); // sayap utama melintang
-        g2.fillRect(x - rt, y - rt / 2, rt / 4, rt);             // sayap ekor
-        g2.setColor(Color.WHITE);
-        g2.fillOval(x - rt, y - rt / 4, rt * 2, rt / 2);         // badan memanjang searah terbang
-        g2.setStroke(new BasicStroke(2));
-        g2.setColor(WARNA_BUNKER_WARRIOR);
-        g2.drawOval(x - rt, y - rt / 4, rt * 2, rt / 2);
-        g2.setStroke(new BasicStroke(1));
+        gambarSprite(g2, img, x, y, false);
         g2.setTransform(awal);
     }
 
@@ -583,7 +947,7 @@ public class PanelGame extends JPanel implements KontrakGameView {
         // Garis tipis ke target: memperlihatkan hasil klik (warrior mana yang mengurus target mana).
         ObjekGame target = w.getTarget();
         if (target != null) {
-            g2.setColor(new Color(255, 255, 255, 120));
+            g2.setColor(WARNA_GARIS_TARGET);
             g2.drawLine(x, y, (int) target.getX(), (int) target.getY());
             // Pemadam memakai selang; butiran air Penjaga Hutan sudah tergambar sebagai Tembakan.
             if (!(w instanceof PenjagaHutan) && w.getStatus() == StatusWarrior.MENYERANG) {
@@ -632,8 +996,8 @@ public class PanelGame extends JPanel implements KontrakGameView {
 
             if (w.getStatus() == StatusWarrior.BERGERAK) {
                 int j = (int) w.getJangkauan();
-                g2.setStroke(new BasicStroke(2));
-                g2.setColor(new Color(255, 255, 255, 70));
+                g2.setStroke(GARIS_2);
+                g2.setColor(WARNA_JANGKAUAN);
                 g2.drawOval((int) w.getX() - j, (int) w.getY() - j, j * 2, j * 2);
             }
 
@@ -650,13 +1014,13 @@ public class PanelGame extends JPanel implements KontrakGameView {
             gambarCrosshair(g2, jenis, tx, ty, rc);
             gambarLencanaSisa(g2, jenis, tx + rc, ty - rc, bebas[jenis], total[jenis]);
         }
-        g2.setStroke(new BasicStroke(1));
+        g2.setStroke(GARIS_1);
     }
 
     // Warna crosshair per jenis: Pemadam biru air (kontras dengan api oranye yang biasa ia pegang),
     // Penjaga Hutan kuning (kontras dengan destroyer & rumput).
     private static final Color[] WARNA_CROSSHAIR = {WARNA_AIR, WARNA_PENANDA};
-    private static final Color WARNA_GARIS_BAYANG = new Color(0, 0, 0, 150);
+    private static final Color WARNA_GARIS_BAYANG = WARNA_GELAP_LAYAR;
 
     /** 0 = Pemadam, 1 = Penjaga Hutan: indeks untuk WARNA_CROSSHAIR dan hitungan lencana. */
     private static int jenisKe(EcoWarrior w) {
@@ -701,10 +1065,10 @@ public class PanelGame extends JPanel implements KontrakGameView {
                 }
             }
         }
-        g2.setStroke(new BasicStroke(4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.setStroke(GARIS_BULAT_4);
         g2.setColor(WARNA_GARIS_BAYANG);
         g2.draw(bentuk);
-        g2.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.setStroke(GARIS_BULAT_2);
         g2.setColor(WARNA_CROSSHAIR[jenis]);
         g2.draw(bentuk);
     }
@@ -716,14 +1080,14 @@ public class PanelGame extends JPanel implements KontrakGameView {
      */
     private void gambarLencanaSisa(Graphics2D g2, int jenis, int x, int y, int bebas, int total) {
         String teks = bebas + "/" + total;
-        g2.setFont(FONT_HUD.deriveFont(12f));
+        g2.setFont(FONT_HUD_12);
         int lebar = 18 + g2.getFontMetrics().stringWidth(teks);
         int tinggi = 16;
         int kiri = x - 2;
         int atas = y - tinggi + 2;
 
-        g2.setStroke(new BasicStroke(1));
-        g2.setColor(new Color(0, 0, 0, 170));
+        g2.setStroke(GARIS_1);
+        g2.setColor(WARNA_LATAR_LENCANA);
         g2.fillRoundRect(kiri, atas, lebar, tinggi, 8, 8);
         g2.setColor(WARNA_CROSSHAIR[jenis]);
         g2.drawRoundRect(kiri, atas, lebar, tinggi, 8, 8);
@@ -753,9 +1117,9 @@ public class PanelGame extends JPanel implements KontrakGameView {
         int r = (int) (5 + t * 20);        // jari-jari 5 → 25 px
         int alpha = (int) (220 * (1 - t)); // makin pudar
         g2.setColor(new Color(255, 255, 255, alpha));
-        g2.setStroke(new BasicStroke(2));
+        g2.setStroke(GARIS_2);
         g2.drawOval(klikX - r, klikY - r, r * 2, r * 2);
-        g2.setStroke(new BasicStroke(1));
+        g2.setStroke(GARIS_1);
     }
 
     /** Peran bunker dibedakan dari posisinya: kiri = Destroyer, kanan = Eco Warrior. */
@@ -772,106 +1136,204 @@ public class PanelGame extends JPanel implements KontrakGameView {
         double sisa = 1 - b.getWaktuSejakDiserang() / Bunker.LAMA_PERINGATAN; // 1 = baru kena → 0 = habis
         int lebar = KontrakGamePresenter.LEBAR_PETA;
         int tinggi = KontrakGamePresenter.TINGGI_PETA;
-        g2.setStroke(new BasicStroke(4));
+        g2.setStroke(GARIS_4);
         for (int i = 0; i < 6; i++) {
             int alpha = (int) (160 * sisa * (1 - i / 6.0));
             g2.setColor(new Color(WARNA_BAHAYA.getRed(), WARNA_BAHAYA.getGreen(), WARNA_BAHAYA.getBlue(), alpha));
             int tepi = 2 + i * 4; // garis ke-i digeser 4 px ke dalam (setebal stroke) agar tidak bertumpuk
             g2.drawRect(tepi, tepi, lebar - 2 * tepi, tinggi - 2 * tepi);
         }
-        g2.setStroke(new BasicStroke(1));
+        g2.setStroke(GARIS_1);
     }
 
+    /** Bar HP unit setinggi 6 px di atas sprite: abu-abu gelap = kosong, hijau = sisa HP sebanding hp / hpMaks. */
     private void gambarBarHp(Graphics2D g2, int x, int y, int lebar, int hp, int hpMaks) {
         g2.setColor(Color.DARK_GRAY);
         g2.fillRect(x, y, lebar, 6);
-        g2.setColor(new Color(60, 220, 60));
+        g2.setColor(WARNA_HP);
         g2.fillRect(x, y, lebar * hp / hpMaks, 6);
     }
 
     /**
-     * HUD kiri atas (syarat soal: achievement, destroyer, fire) + wave, HP Bunker Eco Warrior dan legenda jenis warrior.
+     * HUD (desain Dani). Kiri atas: wave, lalu destroyer & fire (syarat soal). Tengah atas: achievement sesi
+     * dan pangkat + bar menuju pangkat berikutnya. Kanan bawah (setelah kartu bantuan): hutan, bunker, jumlah warrior.
      * bunkerWarrior null = belum ada objek dari Presenter (frame pertama); baris bunker dilewati.
      */
-    private void gambarHud(Graphics2D g2, DataPermainan d, Bunker bunkerWarrior) {
-        if (HUD_PAPAN != null) {
-            g2.drawImage(HUD_PAPAN, 10, 10, HUD_PAPAN.getWidth() * 2, HUD_PAPAN.getHeight() * 2, null);
+    private void gambarHud(Graphics2D g2, DataPermainan d, Bunker bunkerWarrior, List<ObjekGame> objek) {
+        // Panel wave: bendera di kedua sisi (kiri dicerminkan agar menghadap ke luar), teks di tengah.
+        Rectangle w = PANEL_WAVE;
+        gambarPapan(g2, PAPAN_WAVE, w);
+        gambarIkon(g2, IKON_WAVE, w.x + 16, w.y + 13, -3);
+        gambarIkon(g2, IKON_WAVE, w.x + w.width - 46, w.y + 13, 3);
+        g2.setColor(Color.WHITE);
+        g2.setFont(FONT_PIKSEL_40);
+        gambarTeksTengah(g2, "WAVE " + d.getNomorWave(), w.x + w.width / 2, w.y + 41);
+
+        // Panel destroyer & fire: label kuning di kiri, angka putih rata kanan.
+        Rectangle s = PANEL_STAT;
+        gambarPapan(g2, PAPAN_STAT, s);
+        g2.setFont(FONT_PIKSEL_20);
+        gambarBarisStat(g2, IKON_DESTROYER, "DESTROYER MUSNAH", d.getJumlahDestroyer(), s, s.y + 30);
+        gambarBarisStat(g2, IKON_FIRE, "API DIPADAMKAN", d.getJumlahFire(), s, s.y + 66);
+
+        gambarPanelRank(g2, d);
+        gambarPanelStatus(g2, d, bunkerWarrior, objek);
+    }
+
+    /** Achievement sesi (kiri) dan pangkat + bar progres menuju pangkat berikutnya (kanan). */
+    private void gambarPanelRank(Graphics2D g2, DataPermainan d) {
+        Rectangle k = PANEL_RANK;
+        gambarPapan(g2, PAPAN_RANK, k);
+        gambarIkon(g2, IKON_ACHIEVEMENT, k.x + 12, k.y + 13, 3);
+        g2.setFont(FONT_PIKSEL_20);
+        g2.setColor(WARNA_EMAS);
+        g2.drawString("ACHIEVEMENT", k.x + 50, k.y + 25);
+        g2.setColor(Color.WHITE);
+        g2.drawString(String.valueOf(d.hitungAchievement()), k.x + 50, k.y + 45);
+
+        // Progres = total database + achievement sesi ini (nilai yang tersimpan saat sesi berakhir). Nama & simbol
+        // pangkat ikut naik di tengah sesi, tetapi bonusnya tetap dari d.getPangkat() (pangkat saat mulai, dipakai
+        // Presenter di mulai()) → bonus pangkat baru baru berlaku di permainan berikutnya.
+        int total = d.getAchievementTotal() + d.hitungAchievement();
+        Pangkat sekarang = Pangkat.dari(total);
+        Pangkat berikut = sekarang.berikutnya();
+        String progres = berikut == null ? "MAKS" : total + "/" + berikut.getSyaratAchievement();
+        double isi = berikut == null ? 1 : Math.min(1, total / (double) berikut.getSyaratAchievement());
+
+        int xBar = k.x + 224;
+        int lebarBar = k.x + k.width - 12 - xBar;
+        if (SIMBOL_PANGKAT != null) {
+            // Sel ke-ordinal dari strip, diperbesar 2× (32 px) di kotak yang sama dengan medali lama (30 px).
+            int sx = sekarang.ordinal() * UKURAN_SIMBOL_PANGKAT;
+            int ukuran = UKURAN_SIMBOL_PANGKAT * 2;
+            g2.drawImage(SIMBOL_PANGKAT, xBar - 36, k.y + 12, xBar - 36 + ukuran, k.y + 12 + ukuran,
+                    sx, 0, sx + UKURAN_SIMBOL_PANGKAT, UKURAN_SIMBOL_PANGKAT, null);
         } else {
-            g2.setColor(new Color(0, 0, 0, 150));
-            g2.fillRoundRect(10, 10, 430, 152, 12, 12);
+            gambarIkon(g2, IKON_PANGKAT, xBar - 34, k.y + 13, 3);
         }
+        g2.setColor(WARNA_EMAS);
+        g2.drawString("RANK: " + namaEnum(sekarang).toUpperCase(), xBar, k.y + 25);
+        g2.drawString(progres, xBar + lebarBar - g2.getFontMetrics().stringWidth(progres), k.y + 25);
+        gambarBarHud(g2, xBar, k.y + 32, lebarBar, isi, WARNA_EMAS);
+    }
 
-        // Dua kolom: ikon 20 px lalu teks. Ikon menggantikan label panjang ("Wave", "Pangkat:", "Bunker") agar kolom
-        // kanan muat di papan; tiga nilai wajib soal tetap berlabel lengkap.
+    /** Panel kanan bawah: bar hutan & bunker, lalu jumlah tiap jenis warrior yang ada di peta. */
+    private void gambarPanelStatus(Graphics2D g2, DataPermainan d, Bunker bunkerWarrior, List<ObjekGame> objek) {
+        Rectangle k = PANEL_STATUS;
+        gambarPapan(g2, PAPAN_STATUS, k);
+        int xBar = k.x + 43;
+        int lebarBar = 200;
+        g2.setFont(FONT_PIKSEL_15);
+
+        // Hutan = bagian pohon yang masih SEHAT. Game Over saat terbakar ≥ BATAS (kini seluruh hutan, jadi
+        // tanpa garis penanda batas). Oranye setelah melewati 2/3 batas sebagai peringatan.
+        double batas = KontrakGamePresenter.BATAS_HUTAN_TERBAKAR;
+        double sehat = 1 - d.getHutanTerbakar();
+        boolean hutanBahaya = d.getHutanTerbakar() >= batas * 2 / 3;
+        gambarIkon(g2, IKON_HUTAN, k.x + 12, k.y + 12, 2);
         g2.setColor(Color.WHITE);
-        g2.setFont(FONT_HUD.deriveFont(16f));
-        gambarBarisHud(g2, IKON_ACHIEVEMENT, "Achievement: " + d.hitungAchievement(), 22, 34);
-        gambarBarisHud(g2, IKON_DESTROYER, "Destroyer: " + d.getJumlahDestroyer(), 22, 56);
-        gambarBarisHud(g2, IKON_FIRE, "Fire: " + d.getJumlahFire(), 22, 78);
-        gambarBarisHud(g2, IKON_WAVE, "Wave " + d.getNomorWave(), 226, 34);
-        gambarBarisHud(g2, IKON_PANGKAT, namaEnum(d.getPangkat()), 226, 56);
+        g2.drawString("HUTAN", xBar, k.y + 22);
+        String teksHutan = Math.round(sehat * 100) + "/100";
+        g2.drawString(teksHutan, xBar + lebarBar - g2.getFontMetrics().stringWidth(teksHutan), k.y + 22);
+        gambarBarHud(g2, xBar, k.y + 27, lebarBar, sehat, hutanBahaya ? WARNA_API : WARNA_HP);
 
-        // Jarak ke Game Over "hutan terbakar". Oranye setelah melewati 2/3 batas sebagai peringatan.
-        int persen = (int) Math.round(d.getHutanTerbakar() * 100);
-        int persenBatas = (int) Math.round(KontrakGamePresenter.BATAS_HUTAN_TERBAKAR * 100);
-        boolean bahaya = d.getHutanTerbakar() >= KontrakGamePresenter.BATAS_HUTAN_TERBAKAR * 2 / 3;
-        g2.setColor(bahaya ? WARNA_API : Color.WHITE);
-        gambarBarisHud(g2, IKON_HUTAN, "Terbakar " + persen + "% / " + persenBatas + "%", 226, 78);
-        g2.setColor(Color.WHITE);
-
-        // Jarak ke Game Over kedua: HP Bunker Eco Warrior (bar di atas bunker jauh di kanan atas, mudah terlewat).
-        // Saat diserang: tambahan "DISERANG!" berkedip merah/putih; kedipan dipilih dari jam seperti animasi bunker.
+        // Bunker Eco Warrior: sisa ≤ 1/3 → bar oranye; sedang diserang → label "DISERANG!" berkedip merah/putih
+        // (kedipan dipilih dari jam seperti animasi bunker).
         if (bunkerWarrior != null) {
-            String teks = bunkerWarrior.getHp() + " / " + bunkerWarrior.getHpMaks();
+            int hp = bunkerWarrior.getHp();
+            int hpMaks = bunkerWarrior.getHpMaks();
+            String label = "BUNKER";
+            g2.setColor(Color.WHITE);
             if (bunkerWarrior.sedangDiserang()) {
                 boolean nyala = System.currentTimeMillis() / MS_KEDIP_PERINGATAN % 2 == 0;
                 g2.setColor(nyala ? WARNA_BAHAYA : Color.WHITE);
-                teks += "  DISERANG!";
-            } else if (bunkerWarrior.getHp() * 3 <= bunkerWarrior.getHpMaks()) {
-                g2.setColor(WARNA_API); // sisa ≤ 1/3: oranye, sama dengan peringatan hutan terbakar
+                label = "BUNKER DISERANG!";
             }
-            gambarBarisHud(g2, IKON_BUNKER, teks, 226, 104);
+            gambarIkon(g2, IKON_BUNKER, k.x + 12, k.y + 50, 2);
+            g2.drawString(label, xBar, k.y + 60);
             g2.setColor(Color.WHITE);
+            String teksBunker = hp + "/" + hpMaks;
+            g2.drawString(teksBunker, xBar + lebarBar - g2.getFontMetrics().stringWidth(teksBunker), k.y + 60);
+            gambarBarHud(g2, xBar, k.y + 65, lebarBar, hp / (double) hpMaks, hp * 3 <= hpMaks ? WARNA_API : WARNA_HP);
         }
 
-        // Legenda jenis warrior. Biru = keluar berikutnya.
-        g2.drawString("Warrior berikutnya:", 24, 104);
-        g2.setFont(FONT_HUD.deriveFont(13f));
-        for (JenisWarrior jenis : JenisWarrior.values()) {
-            g2.setColor(jenis == d.getJenisBerikutnya() ? WARNA_AIR : Color.WHITE);
-            String teks = namaEnum(jenis) + " (" + spesialisasi(jenis) + ")";
-            g2.drawString(teks, 24 + (jenis.ordinal() % 2) * 210, 128 + (jenis.ordinal() / 2) * 18);
+        // Jumlah warrior per jenis yang sedang ada di peta (Presenter membuang warrior yang gugur dari daftar).
+        int pemadam = 0;
+        int penjaga = 0;
+        for (ObjekGame o : objek) {
+            if (o instanceof PenjagaHutan) {
+                penjaga++;
+            } else if (o instanceof EcoWarrior) {
+                pemadam++;
+            }
         }
-
-        g2.setColor(new Color(220, 220, 220));
-        g2.setFont(FONT_HUD.deriveFont(12f));
-        g2.drawString("Klik api/destroyer/pohon hangus/bunker rusak = target | Space = berhenti", 24, 148);
+        g2.setFont(FONT_PIKSEL_18);
+        gambarJumlahWarrior(g2, PEMADAM[0], pemadam, k.x + 258, k.y + 8);
+        gambarJumlahWarrior(g2, PENJAGA_HUTAN[0], penjaga, k.x + 258, k.y + 46);
     }
 
-    /** Satu baris HUD: ikon 20 px di x, teks (warna & font yang sedang aktif) di kanannya, baseline di y. */
-    private void gambarBarisHud(Graphics2D g2, int ikon, String teks, int x, int y) {
-        gambarIkon(g2, ikon, x, y - 16); // tengah ikon ±tengah huruf kapital font 16
-        g2.drawString(teks, x + 22, y);
+    /** Sprite warrior ukuran asli (24×24) dengan pojok kiri atas (x, y), lalu "× jumlah" di kanannya. */
+    private void gambarJumlahWarrior(Graphics2D g2, BufferedImage sprite, int jumlah, int x, int y) {
+        if (sprite != null) {
+            g2.drawImage(sprite, x, y, null);
+        }
+        g2.setColor(Color.WHITE);
+        g2.drawString("× " + jumlah, x + 32, y + 20);
     }
 
-    /** Ikon ke-i dari strip hud_ikon, digambar 2× (20×20) dengan pojok kiri atas di (x, y). File hilang → dilewati. */
-    private void gambarIkon(Graphics2D g2, int i, int x, int y) {
+    /** Satu baris panel stat: ikon 2×, label kuning, angka putih rata kanan; y = garis dasar teks. */
+    private void gambarBarisStat(Graphics2D g2, int ikon, String label, int nilai, Rectangle panel, int y) {
+        gambarIkon(g2, ikon, panel.x + 12, y - 16, 2);
+        g2.setColor(HUD_KUNING);
+        g2.drawString(label, panel.x + 42, y);
+        String teks = String.valueOf(nilai);
+        g2.setColor(Color.WHITE);
+        g2.drawString(teks, panel.x + panel.width - 14 - g2.getFontMetrics().stringWidth(teks), y);
+    }
+
+    /** Panel HUD: bingkai kayu terang 3 px (warnanya bisa diganti, mis. kuning saat kartu membidik), garis 1 px, isi. */
+    private void gambarPanel(Graphics2D g2, Rectangle k, Color bingkai) {
+        g2.setColor(bingkai);
+        g2.fillRect(k.x, k.y, k.width, k.height);
+        g2.setColor(HUD_BINGKAI_DALAM);
+        g2.fillRect(k.x + 3, k.y + 3, k.width - 6, k.height - 6);
+        g2.setColor(HUD_ISI);
+        g2.fillRect(k.x + 4, k.y + 4, k.width - 8, k.height - 8);
+    }
+
+    /** Bar HUD setinggi 10 px berbingkai kayu; isi = bagian terisi 0..1 (dibatasi agar tidak keluar bar). */
+    private void gambarBarHud(Graphics2D g2, int x, int y, int lebar, double isi, Color warna) {
+        g2.setColor(HUD_BINGKAI);
+        g2.fillRect(x, y, lebar, 10);
+        g2.setColor(HUD_BAR_KOSONG);
+        g2.fillRect(x + 1, y + 1, lebar - 2, 8);
+        g2.setColor(warna);
+        g2.fillRect(x + 1, y + 1, (int) ((lebar - 2) * Math.max(0, Math.min(1, isi))), 8);
+    }
+
+    /**
+     * Ikon ke-i dari strip hud_ikon, diperbesar |skala|× dengan pojok kiri atas di (x, y). Skala negatif = dicerminkan
+     * horizontal (kotak tujuan ditulis kanan → kiri, seperti gambarSprite). File hilang → dilewati.
+     */
+    private void gambarIkon(Graphics2D g2, int i, int x, int y, int skala) {
         if (HUD_IKON == null) {
             return;
         }
         int sx = i * UKURAN_IKON;
-        // drawImage 10 argumen: potong kotak sumber (sx..sx+10) dari strip, gambar di kotak tujuan 2× lebih besar.
-        g2.drawImage(HUD_IKON, x, y, x + UKURAN_IKON * 2, y + UKURAN_IKON * 2,
-                sx, 0, sx + UKURAN_IKON, UKURAN_IKON, null);
+        int ukuran = UKURAN_IKON * Math.abs(skala);
+        int x1 = skala < 0 ? x + ukuran : x;
+        int x2 = skala < 0 ? x : x + ukuran;
+        // drawImage 10 argumen: potong kotak sumber (sx..sx+10) dari strip, gambar di kotak tujuan yang lebih besar.
+        g2.drawImage(HUD_IKON, x1, y, x2, y + ukuran, sx, 0, sx + UKURAN_IKON, UKURAN_IKON, null);
     }
 
     /** Bidikan mengikuti kursor (lingkaran Helikopter / jalur Pesawat): pemain melihat api mana yang akan kena sebelum mengklik. */
     private void gambarBidikan(Graphics2D g2, BantuanUdara b) {
         int rs = (int) b.getRadiusSiram();
-        Color isi = new Color(WARNA_AIR.getRed(), WARNA_AIR.getGreen(), WARNA_AIR.getBlue(), 60);
+        Color isi = WARNA_BIDIKAN;
 
         if (b instanceof Pesawat) {
-            // Jalur siram Pesawat: PANJANG_JALUR berpusat di kursor, searah garis pangkalan → kursor (sama dengan
+            // Jalur siram Pesawat = seluruh lintasan: pangkalan → kursor → JARAK_LEWAT sesudahnya (sama dengan
             // Pesawat.hitungLintasan). Garis tebal 2 × radius berujung bulat = gabungan semua lingkaran siramannya.
             double dx = mouseX - b.getAsalX();
             double dy = mouseY - b.getAsalY();
@@ -881,77 +1343,69 @@ public class PanelGame extends JPanel implements KontrakGameView {
                 dy = 0;
                 jarak = 1;
             }
-            double setengah = Pesawat.PANJANG_JALUR / 2;
-            int x1 = (int) (mouseX - dx / jarak * setengah);
-            int y1 = (int) (mouseY - dy / jarak * setengah);
-            int x2 = (int) (mouseX + dx / jarak * setengah);
-            int y2 = (int) (mouseY + dy / jarak * setengah);
+            int x1 = (int) b.getAsalX();
+            int y1 = (int) b.getAsalY();
+            int x2 = (int) (mouseX + dx / jarak * Pesawat.JARAK_LEWAT);
+            int y2 = (int) (mouseY + dy / jarak * Pesawat.JARAK_LEWAT);
             g2.setColor(isi);
             g2.setStroke(new BasicStroke(rs * 2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.drawLine(x1, y1, x2, y2);
             // Garis putus-putus = lintasan pesawat dari pangkalan.
             g2.setColor(WARNA_PENANDA);
-            g2.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[] {8, 6}, 0));
+            g2.setStroke(GARIS_PUTUS);
             g2.drawLine((int) b.getAsalX(), (int) b.getAsalY(), x2, y2);
         } else {
             g2.setColor(isi);
             g2.fillOval(mouseX - rs, mouseY - rs, rs * 2, rs * 2);
             g2.setColor(WARNA_PENANDA);
-            g2.setStroke(new BasicStroke(2));
+            g2.setStroke(GARIS_2);
             g2.drawOval(mouseX - rs, mouseY - rs, rs * 2, rs * 2);
         }
-        g2.setStroke(new BasicStroke(1));
+        g2.setStroke(GARIS_1);
     }
 
     /**
-     * Indikator ketersediaan bantuan udara. Warna tepi: hijau = siap, kuning = sedang membidik, abu-abu = tidak bisa
-     * dipakai. Saat pendinginan, bar biru di bawah kartu terisi sampai bantuan siap lagi.
+     * Kartu bantuan udara (desain Dani): ikon besar + satu baris teks. Hanya SIAP dan MEMBIDIK yang ikonnya terang;
+     * MEMBIDIK juga berbingkai kuning. Teks: tombol "[ H ]" (siap/membidik/bertugas), syarat achievement (terkunci),
+     * atau sisa detik + bar biru yang terisi (pendinginan).
      */
     private void gambarKartuBantuan(Graphics2D g2, KartuBantuan kartu, Rectangle k) {
         StatusBantuan s = kartu.getStatus();
-        Color warnaStatus = switch (s) {
-            case SIAP -> new Color(60, 220, 60);
+        boolean aktif = s == StatusBantuan.SIAP || s == StatusBantuan.MEMBIDIK;
+        gambarPapan(g2, PAPAN_KARTU, k);
+        if (s == StatusBantuan.MEMBIDIK) {
+            // Bingkai kuning 3 px di atas kayu papan: tanda kartu sedang membidik.
+            g2.setColor(WARNA_PENANDA);
+            for (int i = 0; i < 3; i++) {
+                g2.drawRect(k.x + i, k.y + i, k.width - 1 - 2 * i, k.height - 1 - 2 * i);
+            }
+        }
+
+        // Ikon redup (alpha 35%) saat kartu tidak bisa dipakai; composite dikembalikan agar gambar lain tidak ikut redup.
+        JenisBantuan jenis = kartu.getJenis();
+        java.awt.Composite lama = g2.getComposite();
+        if (!aktif) {
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
+        }
+        gambarIkon(g2, jenis == JenisBantuan.PESAWAT ? IKON_PESAWAT : IKON_HELIKOPTER, k.x + (k.width - 40) / 2, k.y + 10, 4);
+        g2.setComposite(lama);
+
+        String teks = switch (s) {
+            case TERKUNCI -> String.valueOf(jenis.getSyarat().getSyaratAchievement());
+            case PENDINGINAN -> String.valueOf((int) Math.ceil(kartu.getSisaPendinginan())); // detik; "s" Upheaval mirip angka 5
+            default -> "[ " + Character.toUpperCase(jenis.getTombol()) + " ]";
+        };
+        g2.setColor(switch (s) {
+            case SIAP -> Color.WHITE;
             case MEMBIDIK -> WARNA_PENANDA;
             default -> Color.GRAY;
-        };
-        g2.setStroke(new BasicStroke(2));
-        if (HUD_KARTU != null) {
-            // Papan kayu 2×; warna status = garis di tepi dalam panel gelap (bingkai kayu tampil 6 px).
-            g2.drawImage(HUD_KARTU, k.x, k.y, k.width, k.height, null);
-            g2.setColor(warnaStatus);
-            g2.drawRect(k.x + 7, k.y + 7, k.width - 14, k.height - 14);
-        } else {
-            g2.setColor(new Color(0, 0, 0, 150));
-            g2.fillRoundRect(k.x, k.y, k.width, k.height, 12, 12);
-            g2.setColor(warnaStatus);
-            g2.drawRoundRect(k.x, k.y, k.width, k.height, 12, 12);
-        }
-        g2.setStroke(new BasicStroke(1));
-
-        g2.setFont(FONT_HUD.deriveFont(15f));
-        JenisBantuan jenis = kartu.getJenis();
-        String tombol = String.valueOf(Character.toUpperCase(jenis.getTombol()));
-        gambarIkon(g2, jenis == JenisBantuan.PESAWAT ? IKON_PESAWAT : IKON_HELIKOPTER, k.x + 12, k.y + 7);
-        g2.drawString(namaEnum(jenis) + " [" + tombol + "]", k.x + 36, k.y + 23);
-        g2.setColor(s == StatusBantuan.TERKUNCI ? Color.LIGHT_GRAY : Color.WHITE);
-        g2.setFont(FONT_HUD.deriveFont(13f));
-        Pangkat syarat = jenis.getSyarat();
-        g2.drawString(switch (s) {
-            case TERKUNCI -> "Terkunci: butuh pangkat " + namaEnum(syarat) + " (" + syarat.getSyaratAchievement() + ")";
-            case SIAP -> "SIAP: tekan " + tombol + " atau klik kartu ini";
-            case MEMBIDIK -> "Klik peta = titik siram (" + tombol + " = batal)";
-            case BERTUGAS -> "Sedang bertugas...";
-            case PENDINGINAN -> "Siap lagi dalam " + (int) Math.ceil(kartu.getSisaPendinginan()) + " detik";
-        }, k.x + 12, k.y + 41);
+        });
+        g2.setFont(FONT_PIKSEL_18);
+        gambarTeksTengah(g2, teks, k.x + k.width / 2, k.y + 71);
 
         if (s == StatusBantuan.PENDINGINAN) {
-            int lebar = k.width - 24;
             double terisi = 1 - kartu.getSisaPendinginan() / kartu.getLamaPendinginan();
-            // Bar menempel di kayu bawah kartu (y + 46..49), di luar panel teks.
-            g2.setColor(Color.DARK_GRAY);
-            g2.fillRect(k.x + 12, k.y + k.height - 6, lebar, 4);
-            g2.setColor(WARNA_AIR);
-            g2.fillRect(k.x + 12, k.y + k.height - 6, (int) (lebar * terisi), 4);
+            gambarBarHud(g2, k.x + 8, k.y + k.height - 12, k.width - 16, terisi, WARNA_AIR);
         }
     }
 
@@ -959,41 +1413,6 @@ public class PanelGame extends JPanel implements KontrakGameView {
     private String namaEnum(Enum<?> konstanta) {
         String nama = konstanta.name().replace('_', ' ').toLowerCase();
         return Character.toUpperCase(nama.charAt(0)) + nama.substring(1);
-    }
-
-    /**
-     * Teks legenda HUD: sasaran yang paling efektif ditangani jenis ini (lihat AIR_KE_API / AIR_KE_DESTROYER).
-     * Dibuat pendek karena kolom kanan legenda hanya ±200 px.
-     */
-    private String spesialisasi(JenisWarrior jenis) {
-        return switch (jenis) {
-            case PEMADAM -> "api";
-            case PENJAGA_HUTAN -> "destroyer";
-        };
-    }
-
-    /** Baris pangkat di ringkasan: naik pangkat (dengan bonus barunya) atau sisa poin ke pangkat berikutnya. */
-    private String teksPangkat(Pangkat lama, int totalBaru) {
-        Pangkat baru = Pangkat.dari(totalBaru);
-        if (baru != lama) {
-            return "PANGKAT NAIK: " + namaEnum(lama) + " → " + namaEnum(baru)
-                    + " (" + bonusPangkat(baru) + ", berlaku permainan berikutnya)";
-        }
-        Pangkat berikut = baru.berikutnya();
-        return berikut == null
-                ? "Pangkat: " + namaEnum(baru) + " (tertinggi)"
-                : "Pangkat: " + namaEnum(baru) + " (" + (berikut.getSyaratAchievement() - totalBaru)
-                        + " lagi menuju " + namaEnum(berikut) + ")";
-    }
-
-    /** Bonus yang DITAMBAHKAN oleh pangkat ini (bonus pangkat di bawahnya tetap berlaku). */
-    private String bonusPangkat(Pangkat p) {
-        return switch (p) {
-            case RELAWAN -> "belum ada bonus";
-            case RANGER_SENIOR -> "+" + p.getBonusWarriorAwal() + " warrior di wave 1";
-            case KOMANDAN_HUTAN -> "HP bunker +" + p.getBonusHpBunkerPersen() + "%, bantuan Helikopter";
-            case LEGENDA_HUTAN -> "bantuan Pesawat, Helikopter tetap ada";
-        };
     }
 
     @Override
@@ -1004,37 +1423,39 @@ public class PanelGame extends JPanel implements KontrakGameView {
     }
 
     @Override
-    public void tampilkanRingkasan(String alasan, DataPermainan d, boolean tersimpan) {
-        int sesi = d.hitungAchievement();
-        // Rincian ditulis per komponen agar rumus achievement terlihat jelas.
-        String teks = (alasan != null ? alasan : "Permainan dihentikan (Space).") + "\n\n"
-                + "Wave dicapai      : " + d.getNomorWave() + "\n"
-                + "Hutan terbakar    : " + Math.round(d.getHutanTerbakar() * 100) + "%\n\n"
-                + "Destroyer " + d.getJumlahDestroyer() + " × " + DataPermainan.POIN_DESTROYER
-                + " = " + d.getJumlahDestroyer() * DataPermainan.POIN_DESTROYER + "\n"
-                + "Fire      " + d.getJumlahFire() + " × " + DataPermainan.POIN_FIRE
-                + " = " + d.getJumlahFire() * DataPermainan.POIN_FIRE + "\n"
-                + "Achievement sesi  : " + sesi + "\n\n"
-                + (tersimpan
-                        ? "Tersimpan. Total achievement: " + d.getAchievementTotal() + " → " + (d.getAchievementTotal() + sesi)
-                                + "\n" + teksPangkat(d.getPangkat(), d.getAchievementTotal() + sesi)
-                        : "GAGAL menyimpan ke database (cek MySQL). Nilai sesi ini tidak tercatat.");
-
-        // Font monospace agar kolom angka rata; JTextArea non-editable sebagai isi dialog.
-        JTextArea isi = new JTextArea(teks);
-        isi.setEditable(false);
-        isi.setOpaque(false);
-        isi.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
-
-        // Dipanggil dari thread game: dialog Swing harus dibuat di EDT. Induknya jendela, karena panel ini
-        // sudah disembunyikan CardLayout saat dialog muncul (kembaliKeMenu diantrekan lebih dulu).
-        SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(jendela, isi,
-                alasan != null ? "Game Over" : "Permainan Selesai",
-                tersimpan ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE));
+    public void tampilkanJeda(boolean dijeda) {
+        this.dijeda = dijeda;
+        repaint();
     }
 
     @Override
-    public void kembaliKeMenu() {
-        SwingUtilities.invokeLater(jendela::tampilkanMenu);
+    public void mainkanEfek(JenisSuara jenis) {
+        pemutar.mainkan(jenis);
+    }
+
+    @Override
+    public void tampilkanRingkasan(String alasan, DataPermainan d, boolean tersimpan) {
+        // Jingle Game Over menggantikan musik gameplay setiap permainan berakhir: kalah maupun dihentikan Space (alasan null).
+        pemutar.putarMusik(JenisSuara.GAME_OVER, false);
+        // Syarat sama dengan judul "NAIK PANGKAT!" di layar Game Over: total baru hanya jika tersimpan.
+        if (tersimpan && Pangkat.dari(d.getAchievementTotal() + d.hitungAchievement()) != d.getPangkat()) {
+            pemutar.mainkan(JenisSuara.NAIK_PANGKAT);
+        }
+        this.data = d;
+        alasanAkhir = alasan;
+        tersimpanAkhir = tersimpan;
+        waktuSelesaiNano = System.nanoTime();
+        selesai = true; // paling akhir (lihat komentar field)
+        repaint(); // aman dari thread mana pun
+    }
+
+    /** Tombol "kembali ke menu" atau Space di layar Game Over. Hanya dipanggil dari EDT (event mouse/keyboard). */
+    private void kembaliKeMenu() {
+        if (System.nanoTime() - waktuSelesaiNano < JEDA_INPUT_SELESAI_NANO) {
+            return; // klik/Space sisa permainan, bukan pilihan pemain
+        }
+        pemutar.mainkan(JenisSuara.TOMBOL); // setelah pengecekan di atas: input yang diabaikan tidak berbunyi
+        selesai = false;
+        jendela.tampilkanMenu(); // menu memuat ulang tabel, jadi nilai yang baru diakumulasi langsung terlihat
     }
 }

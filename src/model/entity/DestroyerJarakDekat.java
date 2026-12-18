@@ -17,6 +17,7 @@ public class DestroyerJarakDekat extends Destroyer {
 
     private static final double JANGKAUAN = 40; // piksel, tepi ke tepi; jarak menyembur pohon
 
+    /** spesial selalu false (lihat komentar kelas); jangkauan tetap JANGKAUAN. */
     public DestroyerJarakDekat(double x, double y, double kecepatan, int hpMaks, double jedaSerang) {
         super(x, y, kecepatan, hpMaks, false, JANGKAUAN, jedaSerang);
     }

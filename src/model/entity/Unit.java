@@ -25,6 +25,7 @@ public abstract class Unit extends ObjekGame {
     private double jarakTempuh;    // total piksel yang sudah ditempuh lewat bergerakMenuju
     private boolean menghadapKiri; // arah horizontal gerak terakhir
 
+    /** Unit baru dengan HP penuh; kecepatan dalam piksel per detik. */
     public Unit(double x, double y, double radius, double kecepatan, int hpMaks) {
         super(x, y, radius);
         this.kecepatan = kecepatan;

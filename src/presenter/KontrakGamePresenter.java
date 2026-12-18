@@ -23,8 +23,14 @@ public interface KontrakGamePresenter {
     // terlihat = yang bisa diklik. Tabrakan, tembakan, dan jangkauan tetap memakai radius asli: keseimbangan tidak berubah.
     int SKALA_TAMPIL = 2;
 
-    // Game Over jika bagian pohon selain SEHAT (terbakar/hangus/tunas) melebihi ini; juga ditampilkan View di HUD.
-    double BATAS_HUTAN_TERBAKAR = 0.60;
+    // Game Over jika bagian pohon selain SEHAT (terbakar/hangus/tunas) mencapai ini (1 = semua pohon); juga ditampilkan View di HUD.
+    double BATAS_HUTAN_TERBAKAR = 1;
+
+    // HUD bawah (kartu bantuan udara + status hutan/bunker) menutupi pojok kanan bawah peta, dari titik ini sampai
+    // tepi peta. Presenter tidak menumbuhkan pohon di sana (api di baliknya tak terlihat dan tak bisa diklik);
+    // View menata HUD bawah mulai titik yang sama, jadi keduanya tidak bisa bergeser sendiri-sendiri.
+    int HUD_BAWAH_X = 728;
+    int HUD_BAWAH_Y = 608;
 
     /** Siapkan peta baru lalu jalankan thread game. */
     void mulai(String username);
@@ -32,9 +38,13 @@ public interface KontrakGamePresenter {
     /** Klik kiri: api/destroyer di (x, y) menjadi target; saat mode bidik bantuan udara, (x, y) = titik siram. */
     void mouseDiklik(int x, int y);
 
+    /** Tombol Esc sebagai char (ASCII 27): jeda ⇄ lanjutkan permainan. */
+    char TOMBOL_JEDA = 27;
+
     /**
-     * char, bukan KeyEvent, agar Presenter bebas AWT. ' ' (Space) = hentikan permainan;
-     * 'h' / 'p' = pilih/batal kartu Helikopter / Pesawat (JenisBantuan.getTombol; juga dikirim View saat kartu diklik).
+     * char, bukan KeyEvent, agar Presenter bebas AWT. ' ' (Space) = hentikan permainan (juga saat dijeda);
+     * TOMBOL_JEDA (Esc) = jeda ⇄ lanjut; 'h' / 'p' = pilih/batal kartu Helikopter / Pesawat
+     * (JenisBantuan.getTombol; juga dikirim View saat kartu diklik). Selama jeda hanya Space dan Esc yang berefek.
      */
     void tombolDitekan(char tombol);
 }

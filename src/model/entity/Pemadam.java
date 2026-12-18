@@ -10,7 +10,7 @@ package model.entity;
 
 /**
  * Spesialis api: selang air (pancarannya digambar View selama MENYERANG) memadamkan api dalam 2 detik (sama dengan penyembur membakar pohon),
- * tetapi tidak bisa menyerang destroyer (revisi 5 Des). Cepat, HP kecil. Jenis 1, bobot undian 4.
+ * tetapi tidak bisa menyerang destroyer. Cepat, HP kecil. Jenis 1, bobot undian 4.
  */
 public class Pemadam extends EcoWarrior {
 
@@ -22,8 +22,8 @@ public class Pemadam extends EcoWarrior {
 
     private static final double KECEPATAN_AIR = 280;
 
-    // Spesialisasi: kuat ke api. Revisi 5 Des: tidak bisa menyerang destroyer sama sekali (lihat bisaMenangani),
-    // jadi air ke destroyer (dulu 1) dihapus; destroyer sepenuhnya tugas PenjagaHutan.
+    // Spesialisasi: kuat ke api. Tidak bisa menyerang destroyer sama sekali (lihat bisaMenangani),
+    // jadi tidak ada nilai air ke destroyer; destroyer sepenuhnya tugas PenjagaHutan.
     private static final int AIR_KE_API = 2;       // HP api 8 → 4 semprotan × 0,5 s = 2,0 s
 
     /** @param bonusHp dari Wave.bonusHpWarrior(): warrior di wave tinggi lahir lebih tahan */
@@ -46,14 +46,15 @@ public class Pemadam extends EcoWarrior {
         return AIR_KE_API;
     }
 
-    /** Revisi 5 Des: Pemadam tidak bisa menyerang destroyer; klik destroyer hanya ditangani Penjaga Hutan. */
+    /** Pemadam tidak bisa menyerang destroyer; klik destroyer hanya ditangani Penjaga Hutan. */
     @Override
     public boolean bisaMenangani(ObjekGame sasaran) {
         return !(sasaran instanceof Destroyer);
     }
 
     /**
-     * Pemadam mendahulukan api karena air ke api 2 (ke destroyer hanya 1). Pohon hangus ikut (5 Des), karena airKe juga 2;
+     * Pemadam mendahulukan api karena api adalah satu-satunya sasaran tempurnya (destroyer ditolak bisaMenangani).
+     * Pohon hangus ikut, karena airKe juga 2;
      * pohon tidak pernah jadi sasaran lanjutan (Presenter hanya mencari api & destroyer), jadi ini hanya memengaruhi kunci klik.
      */
     @Override

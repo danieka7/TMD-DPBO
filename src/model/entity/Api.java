@@ -17,7 +17,7 @@ public class Api extends ObjekGame {
     public static final double RADIUS = 12;
 
     // Keputusan §9 no. 3: api yang dibiarkan selama ini menghanguskan pohon (pohon tak bisa diselamatkan lagi).
-    public static final double LAMA_HANGUS = 12.0; // detik (semula 15; dipercepat agar api lebih mendesak)
+    public static final double LAMA_HANGUS = 12.0; // detik; cukup singkat agar api terasa mendesak
 
     private final Pohon pohon;
 
@@ -28,6 +28,11 @@ public class Api extends ObjekGame {
     private double timerSebar;
     private double timerHangus;
 
+    /**
+     * Api menempel di pohon yang terbakar: posisinya disalin dari pohon itu, dan kedua timer mulai dari 0.
+     *
+     * @param hp jumlah air yang dibutuhkan sampai padam (Presenter memakai HP_API = 8)
+     */
     public Api(Pohon pohon, int hp) {
         super(pohon.getX(), pohon.getY(), RADIUS);
         this.pohon = pohon;

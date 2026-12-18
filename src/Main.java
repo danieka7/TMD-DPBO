@@ -1,3 +1,10 @@
+/*
+ * Saya Dani Eka Saputra dengan NIM 2501158 sebagai manusia yang berTuhan, saya mengerjakan
+ * evaluasi Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi Objek
+ * untuk keberkahanNya maka saya tidak melakukan kecurangan seperti yang telah
+ * dispesifikasikan. Aamiin.
+ */
+
 /*************************************************
  * Filename   : Main.java
  * Programmer : Dani Eka Saputra (NIM 2501158)
@@ -6,12 +13,6 @@
  * Deskripsi  : program utama, memanggil modul view sebagai tampilan
  *************************************************/
 
-/*
- * Saya Dani Eka Saputra dengan NIM 2501158 sebagai manusia yang berTuhan, saya mengerjakan
- * evaluasi Tugas Masa Depan dalam mata kuliah Desain dan Pemrograman Berorientasi Objek
- * untuk keberkahanNya maka saya tidak melakukan kecurangan seperti yang telah
- * dispesifikasikan. Aamiin.
- */
 
 import javax.swing.SwingUtilities;
 
@@ -24,6 +25,7 @@ import view.JendelaUtama;
  */
 public class Main {
 
+    /** Membuka jendela utama (menu awal). Argumen baris perintah tidak dipakai. */
     public static void main(String[] args) {
         // Komponen Swing hanya aman dibuat di EDT, jadi jendela dijadwalkan lewat invokeLater.
         SwingUtilities.invokeLater(() -> new JendelaUtama().setVisible(true));

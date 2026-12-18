@@ -21,8 +21,11 @@ public interface KontrakMenuView {
     /** Ditampilkan di JTable yang bisa di-scroll. */
     void tampilkanData(List<DataAchievement> daftar);
 
-    /** Mis. username kosong atau database gagal diakses. */
+    /** Pesan penting berbentuk jendela, mis. database gagal diakses. */
     void tampilkanPesan(String pesan);
+
+    /** Peringatan validasi username, tampil sebagai teks di menu (bukan jendela); "" = hapus peringatan. */
+    void tampilkanPeringatan(String pesan);
 
     void bukaLayarGame(String username);
 }

@@ -1,11 +1,11 @@
 -- =====================================================================
--- File    : db_ecowarrior.sql
+-- File    : dbecowarrior.sql
 -- Proyek  : TMD DPBO - Eco Warrior
 -- Isi     : Skrip pembuatan database dan tabel tachievement (Modul Model).
 -- Cara pakai:
 --   1. Nyalakan modul MySQL di XAMPP Control Panel.
 --   2. phpMyAdmin -> tab Import -> pilih file ini -> Go
---      atau lewat terminal: mysql -u root < database/db_ecowarrior.sql
+--      atau lewat terminal: mysql -u root < database/dbecowarrior.sql
 -- Skrip ini AMAN dijalankan berulang kali: tidak menghapus data lama.
 -- =====================================================================
 
@@ -56,6 +56,25 @@ CREATE TABLE IF NOT EXISTS tachievement (
 -- Hapus bagian ini jika ingin tabel mulai kosong.
 -- ---------------------------------------------------------------------
 INSERT IGNORE INTO tachievement (username, destroyer, fire, achievement) VALUES
-    ('SaveTheTree',      3000, 100, 1000),
-    ('SaveTheCountry',   1000,  80,  800),
-    ('SaveTheEcosystem', 7000,  40,  700);
+    -- Baru daftar: klik Play lalu langsung Space, semua nilai 0
+    ('BaruDaftar',        0,    0,     0),
+    -- Relawan
+    ('pemula_hijau',      4,    6,    70),
+    ('TunasMuda',        12,   20,   220),
+    ('si_penyiram',      25,   48,   490),
+    ('AnakRimba',        40,   75,   775),
+    ('PetaniPohon',      63,  110,  1180),
+    ('HampirRanger',     70,  159,  1495),  -- 5 poin di bawah Ranger senior
+    -- Ranger senior
+    ('TepatRanger',     100,  100,  1500),  -- tepat di batas
+    ('PenjagaLembah',   118,  190,  2130),
+    ('ApiPadam99',       95,  340,  2650),
+    ('RimbaRaya',       150,  299,  2995),
+    -- Komandan hutan (kartu Helikopter terbuka)
+    ('KomandanDaun',    200,  200,  3000),  -- tepat di batas
+    ('HutanLestari',    260,  345,  4325),
+    ('BaraPadam',       210,  560,  4900),
+    -- Legenda hutan (kartu Pesawat terbuka)
+    ('LegendaHutan',    300,  400,  5000),  -- tepat di batas
+    ('EcoMaster',       512,  777,  9005),
+    ('SangPelindung',   999, 1500, 17490);

@@ -22,6 +22,7 @@ public class MenuPresenterImpl implements KontrakMenuPresenter {
     private final KontrakMenuView view;
     private final TabelAchievement tabel;
 
+    /** View disimpan lewat interface kontrak; akses tabel tachievement lewat TabelAchievement (Model). */
     public MenuPresenterImpl(KontrakMenuView view) {
         this.view = view;
         this.tabel = new TabelAchievement();
@@ -44,13 +45,14 @@ public class MenuPresenterImpl implements KontrakMenuPresenter {
         String nama = username.trim();
 
         if (nama.isEmpty()) {
-            view.tampilkanPesan("Username tidak boleh kosong.");
+            view.tampilkanPeringatan("Username tidak boleh kosong.");
             return;
         }
         if (nama.length() > PANJANG_MAKS_USERNAME) {
-            view.tampilkanPesan("Username maksimal " + PANJANG_MAKS_USERNAME + " karakter.");
+            view.tampilkanPeringatan("Username maksimal " + PANJANG_MAKS_USERNAME + " karakter.");
             return;
         }
+        view.tampilkanPeringatan(""); // username sah: hapus peringatan lama agar tidak tersisa saat kembali ke menu
 
         // Sesuai soal: username disimpan hanya saat Play diklik.
         try {
@@ -65,7 +67,7 @@ public class MenuPresenterImpl implements KontrakMenuPresenter {
 
     @Override
     public void quitDiklik() {
-        // TODO Tahap 7: hentikan musik sebelum keluar.
+        // Musik tidak perlu dihentikan manual: System.exit mematikan JVM beserta thread audio Java Sound.
         System.exit(0);
     }
 }

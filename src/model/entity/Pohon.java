@@ -10,7 +10,7 @@ package model.entity;
 
 /**
  * Objek diam yang diincar Destroyer; statusnya hanya berubah lewat method di bawah (enkapsulasi).
- * Pemulihan (28 Nov): pohon HANGUS tidak tumbuh sendiri. Pemain mengkliknya, warrior terdekat menyiramnya
+ * Pemulihan: pohon HANGUS tidak tumbuh sendiri. Pemain mengkliknya, warrior terdekat menyiramnya
  * sampai air terkumpul KEBUTUHAN_SIRAM → TUNAS, lalu tunas tumbuh sendiri selama LAMA_TUMBUH → SEHAT.
  */
 public class Pohon extends ObjekGame {
@@ -21,7 +21,7 @@ public class Pohon extends ObjekGame {
     public static final int KEBUTUHAN_SIRAM = 6;
     public static final double LAMA_TUMBUH = 10.0; // detik dari TUNAS ke SEHAT
 
-    // Bola api DestroyerPenembak yang harus kena sebelum pohon SEHAT menyala (2 Des; semula 1).
+    // Bola api DestroyerPenembak yang harus kena sebelum pohon SEHAT menyala.
     public static final int KEBUTUHAN_BOLA_API = 3;
 
     private StatusPohon status;
@@ -30,6 +30,7 @@ public class Pohon extends ObjekGame {
     private int bolaApiDiterima; // bola api yang sudah kena selama SEHAT; bisa dari beberapa penembak
     private double timerTumbuh; // detik di status TUNAS
 
+    /** Pohon baru selalu SEHAT; posisinya ditentukan Presenter (sebarPohon). */
     public Pohon(double x, double y) {
         super(x, y, RADIUS);
         this.status = StatusPohon.SEHAT;
@@ -89,6 +90,7 @@ public class Pohon extends ObjekGame {
         bolaApiDiterima = 0;
     }
 
+    /** Api di pohon ini dipadamkan sebelum hangus (dipanggil Api.terimaAir): pohon kembali SEHAT. */
     public void padamkan() {
         status = StatusPohon.SEHAT;
     }

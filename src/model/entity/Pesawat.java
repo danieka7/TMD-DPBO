@@ -11,11 +11,12 @@ package model.entity;
 /**
  * Bantuan pangkat Legenda hutan (Helikopter tetap tersedia lewat kartunya sendiri). Berbeda dari Helikopter yang melayang di satu titik,
  * pesawat tidak pernah berhenti: lepas landas dari pangkalan, terbang lurus melewati titik klik, lalu terus menjauh
- * dan nonaktif. Air dijatuhkan selama ia berada di jalur siram, yaitu PANJANG_JALUR piksel yang berpusat di
- * titik klik, sehingga yang padam berupa satu jalur memanjang (cocok untuk api yang menyebar berderet).
+ * dan nonaktif. Air dijatuhkan sepanjang seluruh lintasan:
+ * dari pangkalan, melewati titik klik, sampai JARAK_LEWAT sesudahnya, sehingga yang padam berupa satu
+ * jalur memanjang dari pangkalan (cocok untuk api yang menyebar berderet).
  *
  * Posisi di lintasan dibaca dari jarakTempuh warisan Unit, jadi Pesawat tidak perlu tahu ukuran peta.
- * Angka (asumsi, belum diuji bot): jatuh tiap 450 × 0,1 = 45 px dengan radius 60, jadi titik di tengah jalur
+ * Angka (asumsi, belum diuji bot): jatuh tiap 450 × 0,1 = 45 px dengan radius 60, jadi titik di jalur
  * terkena ±2 kali; air 8 per siraman ≥ HP api 8 → api yang terkena satu kali pun langsung padam.
  */
 public class Pesawat extends BantuanUdara {
@@ -27,8 +28,7 @@ public class Pesawat extends BantuanUdara {
     private static final double JEDA_SIRAM = 0.1;      // detik
     private static final double LAMA_PENDINGINAN = 60; // detik; lebih lama dari Helikopter karena lebih kuat
 
-    public static final double PANJANG_JALUR = 600;    // piksel; public agar View bisa menggambar bidikan jalur
-    private static final double JARAK_PERGI = 400;     // piksel terbang setelah jalur siram sebelum nonaktif
+    public static final double JARAK_LEWAT = 300;      // piksel terbang melewati titik klik; public untuk bidikan View
 
     // Arah terbang (vektor satuan) dan titik akhir lintasan, dihitung sekali saat pertama diperbarui
     // (setelah Presenter memanggil arahkanKe).
@@ -39,9 +39,10 @@ public class Pesawat extends BantuanUdara {
     private double jarakKeTujuan; // jarak pangkalan → titik klik
     private boolean lintasanSiap;
 
-    // Mulai = JEDA_SIRAM agar siraman pertama jatuh tepat saat memasuki jalur.
+    // Mulai = JEDA_SIRAM agar siraman pertama jatuh tepat saat lepas landas.
     private double timerSiram = JEDA_SIRAM;
 
+    /** Lahir di pangkalan (x, y) = Bunker Eco Warrior; lintasan dihitung di perbarui pertama setelah tujuan diisi. */
     public Pesawat(double x, double y) {
         super(x, y, RADIUS, KECEPATAN, RADIUS_SIRAM, AIR_PER_SIRAM, LAMA_PENDINGINAN);
     }
@@ -52,10 +53,7 @@ public class Pesawat extends BantuanUdara {
             hitungLintasan();
         }
         if (bergerakMenuju(akhirX, akhirY, dt)) {
-            nonaktifkan(); // sudah jauh meninggalkan jalur siram
-            return false;
-        }
-        if (!sedangMenyiram()) {
+            nonaktifkan(); // ujung lintasan = ujung jalur siram
             return false;
         }
         timerSiram += dt;
@@ -79,16 +77,16 @@ public class Pesawat extends BantuanUdara {
             arahX = -1;
             arahY = 0;
         }
-        double jarakTotal = jarakKeTujuan + PANJANG_JALUR / 2 + JARAK_PERGI;
+        double jarakTotal = jarakKeTujuan + JARAK_LEWAT;
         akhirX = asalX + arahX * jarakTotal;
         akhirY = asalY + arahY * jarakTotal;
         lintasanSiap = true;
     }
 
-    /** Di dalam jalur siram: jarak tempuh berada dalam ±PANJANG_JALUR/2 dari titik klik. */
+    /** Seluruh lintasan adalah jalur siram: menyiram selama masih terbang (perbarui menonaktifkan di ujungnya). */
     @Override
     public boolean sedangMenyiram() {
-        return lintasanSiap && Math.abs(getJarakTempuh() - jarakKeTujuan) <= PANJANG_JALUR / 2;
+        return lintasanSiap;
     }
 
     /** Untuk View: badan pesawat diputar searah terbang. */

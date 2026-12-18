@@ -43,7 +43,7 @@ public abstract class EcoWarrior extends Unit {
     // karena timer sudah penuh selama berjalan. Keluar-masuk jangkauan berikutnya (mengejar destroyer) tidak mengulang.
     private boolean sudahSampaiTarget;
 
-    // Batas sasaran lanjutan otomatis berturut-turut (1 Des). Tanpa batas, Pemadam bisa terus memadamkan api baru
+    // Batas sasaran lanjutan otomatis berturut-turut. Tanpa batas, Pemadam bisa terus memadamkan api baru
     // dari penyembur di sebelahnya tanpa pernah menembak penyembur itu, sehingga wave tidak pernah selesai.
     // Setelah batas tercapai warrior berpatroli (bebas) dan menunggu klik pemain.
     private static final int MAKS_LANJUT = 3;
@@ -189,7 +189,7 @@ public abstract class EcoWarrior extends Unit {
     protected abstract int airKe(ObjekGame sasaran);
 
     /**
-     * Perkiraan detik sampai sasaran selesai ditangani warrior ini (5 Des, "terdekat" ditafsirkan sebagai "tercepat"):
+     * Perkiraan detik sampai sasaran selesai ditangani warrior ini ("terdekat" ditafsirkan sebagai "tercepat"):
      * waktu jalan sampai jangkauan + jumlah tembakan × jedaTembak. Tembakan pertama keluar satu jeda setelah sampai
      * (lihat sudahSampaiTarget), jadi n tembakan = n × jeda. Tugas yang sedang dikerjakan tidak dihitung (klik tetap
      * boleh mengalihkan warrior sibuk), dan gerak destroyer diabaikan: cukup sebagai perkiraan pembanding.
@@ -202,13 +202,13 @@ public abstract class EcoWarrior extends Unit {
     }
 
     /**
-     * Sasaran favorit sesuai spesialisasi (1 Des). Dipakai Presenter HANYA saat memilih sasaran lanjutan setelah
+     * Sasaran favorit sesuai spesialisasi. Dipakai Presenter HANYA saat memilih sasaran lanjutan setelah
      * tugas klik selesai; klik pemain memilih warrior tercepat (perkiraanWaktuSelesai) apa pun jenisnya.
      */
     public abstract boolean lebihSuka(ObjekGame sasaran);
 
     /**
-     * Boleh memperbaiki Bunker Eco Warrior (5 Des). Bawaan false; hanya PenjagaHutan yang meng-override (polymorphism),
+     * Boleh memperbaiki Bunker Eco Warrior. Bawaan false; hanya PenjagaHutan yang meng-override (polymorphism),
      * jadi Presenter tidak perlu instanceof PenjagaHutan. Sengaja bukan bagian lebihSuka: warrior yang memegang
      * sasaran lebihSuka-nya dikunci dari klik, sedangkan Penjaga yang memperbaiki harus tetap bisa dialihkan ke
      * destroyer yang menyerang bunker itu.
@@ -218,7 +218,7 @@ public abstract class EcoWarrior extends Unit {
     }
 
     /**
-     * Boleh menangani (menembak/menyiram) sasaran ini (5 Des). Bawaan true; Pemadam meng-override untuk menolak destroyer,
+     * Boleh menangani (menembak/menyiram) sasaran ini. Bawaan true; Pemadam meng-override untuk menolak destroyer,
      * PenjagaHutan hanya menerima destroyer & bunker (polymorphism, Presenter tidak perlu instanceof). Dipakai Presenter saat memilih warrior untuk klik pemain;
      * sasaran lanjutan sudah aman lewat lebihSuka.
      */

@@ -10,7 +10,7 @@ package model.entity;
 
 /**
  * Bantuan udara di-deploy pemain lewat kartu di HUD (lihat StatusBantuan): terbang ke titik yang diklik, menyiram
- * area, lalu pulang; setelah itu kartu menunggu masa pendinginan. Objeknya dibuat lewat Pangkat.buatBantuan.
+ * area, lalu pulang; setelah itu kartu menunggu masa pendinginan. Objeknya dibuat lewat JenisBantuan.buat.
  * Sengaja BUKAN turunan EcoWarrior: tidak masuk daftar warrior, jadi tidak ikut dipilih klik target
  * ("klik → Eco Warrior terdekat" tetap harfiah) dan tidak dicari destroyer sebagai sasaran.
  * extends Unit agar gerak (bergerakMenuju) dan arah hadap untuk sprite dipakai ulang.

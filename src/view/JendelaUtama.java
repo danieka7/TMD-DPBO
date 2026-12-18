@@ -11,6 +11,8 @@ package view;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -35,7 +37,14 @@ public class JendelaUtama extends JFrame {
     private JPanel wadah;
     private PanelMenu panelMenu;
     private PanelGame panelGame;
+    // Satu pemutar untuk kedua layar: file suara dimuat sekali, dan volume yang diatur di menu
+    // juga berlaku di permainan. Dibuat paling awal karena kedua panel membutuhkannya.
+    private final PemutarSuara pemutar = new PemutarSuara();
 
+    /**
+     * Satu JFrame untuk seluruh program: panel menu dan panel game ditumpuk di CardLayout, jadi pindah layar
+     * cukup tataKartu.show tanpa membuka jendela baru.
+     */
     public JendelaUtama() {
         super("Eco Warrior");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
@@ -43,8 +52,8 @@ public class JendelaUtama extends JFrame {
         tataKartu = new CardLayout();
         wadah = new JPanel(tataKartu);
 
-        panelMenu = new PanelMenu(this);
-        panelGame = new PanelGame(this);
+        panelMenu = new PanelMenu(this, pemutar);
+        panelGame = new PanelGame(this, pemutar);
         wadah.add(panelMenu, KARTU_MENU);
         wadah.add(panelGame, KARTU_GAME);
 
@@ -61,10 +70,12 @@ public class JendelaUtama extends JFrame {
         });
         add(bingkai);
 
-        // pack() memberi ukuran saat jendela di-restore; MAXIMIZED_BOTH membuatnya memenuhi layar tanpa menutupi taskbar.
+        // Mulai sebagai jendela biasa seukuran peta (1280×720), tidak dimaksimalkan; F11 = fullscreen.
         pack();
+        // Layar kecil (mis. 1366×768 + taskbar): ciutkan agar jendela tidak melewati area kerja; wadah tetap 16:9 (pita hitam).
+        Rectangle areaKerja = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setSize(Math.min(getWidth(), areaKerja.width), Math.min(getHeight(), areaKerja.height));
         setLocationRelativeTo(null); // null = tengah layar
-        setExtendedState(MAXIMIZED_BOTH);
 
         // Key binding di root pane berlaku di kartu mana pun yang sedang tampil.
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
@@ -109,10 +120,16 @@ public class JendelaUtama extends JFrame {
     public void tampilkanMenu() {
         tataKartu.show(wadah, KARTU_MENU);
         panelMenu.segarkan();
+        // Musik menu berulang terus selama di menu; saat bermain diganti musik gameplay (tampilkanGame).
+        pemutar.putarMusik(JenisSuara.MUSIK_MENU, true);
     }
 
+    /** Dipanggil menu setelah Play valid: pindah ke layar game lalu memulai thread game untuk username ini. */
     public void tampilkanGame(String username) {
         tataKartu.show(wadah, KARTU_GAME);
+        // Musik gameplay berulang sampai permainan selesai: kalah = diganti jingle Game Over (PanelGame),
+        // kembali ke menu = diganti musik menu (tampilkanMenu).
+        pemutar.putarMusik(JenisSuara.MUSIK_GAME, true);
         panelGame.mulai(username);
     }
 }

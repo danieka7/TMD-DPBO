@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
+import view.JenisSuara;
 import view.KontrakGameView;
 import model.database.TabelAchievement;
 import model.entity.Api;
@@ -28,6 +29,7 @@ import model.entity.JenisWarrior;
 import model.entity.KantongAcak;
 import model.entity.ObjekGame;
 import model.entity.Pangkat;
+import model.entity.Pemadam;
 import model.entity.Pohon;
 import model.entity.StatusDestroyer;
 import model.entity.StatusPohon;
@@ -49,9 +51,41 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
     // Peta & keseimbangan (asumsi sendiri, boleh diubah).
     private static final int JUMLAH_POHON = 40;
     private static final double JARAK_MIN_POHON = 45;   // antar-pohon
-    // Grid sebar pohon: 10 × 5 = 50 sel (±116 × 98 px), sel di zona aman bunker dibuang, lalu diambil 40.
-    private static final int KOLOM_GRID = 10;
-    private static final int BARIS_GRID = 5;
+    // Grid sebar pohon: 12 × 6 = 72 sel (±97 × 82 px); sel di zona aman bunker, HUD bawah, atau tanah dibuang,
+    // lalu diambil 40. 12 × 6 menyisakan 42–51 sel (uji 2000 peta), cukup untuk 40, dan
+    // geseran acak per sel (lebar sel − JARAK_MIN_POHON) masih ±52 × 37 px.
+    private static final int KOLOM_GRID = 12;
+    private static final int BARIS_GRID = 6;
+    // Salinan tile tanah dari latar_peta.png (peta Pixelwright "Peta", 40 × 23 tile): '#' = tanah, '+' = tile tepi
+    // campuran rumput/tanah (dihitung tanah), '.' = rumput. Satu tile = 16 px gambar × SKALA_TAMPIL = 32 px peta.
+    // Disalin sebagai data (bukan dibaca dari PNG) agar Presenter tidak bergantung pada aset View.
+    // Jika jalan di latar_peta.png diubah, mask ini harus disalin ulang.
+    private static final String[] PETA_TANAH = {
+        ".................................#######",
+        ".................................#######",
+        ".................................#######",
+        "................................+#######",
+        "...............................+########",
+        ".............................+##########",
+        "...........................+############",
+        ".........................+####..........",
+        ".......................+####+...........",
+        ".....................+#######...........",
+        "...................+#########...........",
+        "................+######...##............",
+        "...........+#########...................",
+        ".......+##########......................",
+        "....+#########..........................",
+        "..+######...............................",
+        "######+.................................",
+        "#######.................................",
+        "#######.................................",
+        "#######.................................",
+        "#######.................................",
+        "#######.................................",
+        "#######................................+",
+    };
+    private static final int UKURAN_TILE = 16 * SKALA_TAMPIL;
     private static final double JARAK_AMAN_BUNKER = 140; // pohon tidak tumbuh menempel bunker
     private static final int HP_BUNKER = 20;
     // 8 = Pemadam (air 2, jeda 0,5 s) butuh 4 semprotan = 2,0 s, sama dengan Destroyer.LAMA_MEMBAKAR.
@@ -69,7 +103,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
     // Pembagian area hutan untuk wilayah sasaran destroyer: 4 × 2 = 8 sektor (±290 × 245 px).
     private static final int SEKTOR_KOLOM = 4;
     private static final int SEKTOR_BARIS = 2;
-    // Minimal satu Penjaga Hutan di sekian warrior pertama (lihat mulai). Tetap 3 walau wave 1 kini 6 warrior (5 Des):
+    // Minimal satu Penjaga Hutan di sekian warrior pertama (lihat mulai). Tetap 3 walau wave 1 kini 6 warrior:
     // yang penting Penjaga hadir sejak awal, sebelum penembak sempat menyerang.
     private static final int JUMLAH_JAMINAN_PENJAGA = 3;
 
@@ -86,6 +120,10 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
     // volatile: nilai false dari EDT (Space) langsung terlihat thread game, tidak tertahan di cache CPU.
     private volatile boolean berjalan;
 
+    // Menu jeda (Esc). Ditulis EDT, dibaca thread game → volatile. Saat true, loop tetap berputar dan menggambar
+    // (agar menu jeda & sorotan tombolnya tampil) tetapi perbarui() dilewati, jadi semua state game membeku.
+    private volatile boolean dijeda;
+
     // Diisi perbarui() saat kalah; null = berhenti karena Space.
     private String alasanGameOver;
 
@@ -93,7 +131,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
     private String username;
     private DataPermainan data;
     private Wave wave;
-    // Kantong acak (5 Des): komposisi tetap, urutan acak. Kantong jenis destroyer ada di Wave karena kuotanya per wave.
+    // Kantong acak: komposisi tetap, urutan acak. Kantong jenis destroyer ada di Wave karena kuotanya per wave.
     private KantongAcak<JenisWarrior> kantongWarrior;
     private KantongAcak<Integer> kantongSektor;
     private Bunker bunkerDestroyer; // kiri bawah
@@ -106,6 +144,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
     // Bantuan udara yang sedang terbang (paling banyak satu per kartu). Status & pendinginan ada di KartuBantuan.
     private final List<BantuanUdara> daftarBantuan = new ArrayList<>();
 
+    /** View disimpan lewat interface kontrak (bukan PanelGame), jadi Presenter tidak bergantung pada kelas Swing. */
     public GamePresenterImpl(KontrakGameView view) {
         this.view = view;
         this.tabel = new TabelAchievement();
@@ -139,7 +178,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
             cetakanWarrior.addAll(Collections.nCopies(jenis.getBobot(), jenis));
         }
         kantongWarrior = new KantongAcak<>(cetakanWarrior);
-        // 5 Des: Pemadam tidak bisa menyerang destroyer, dan uji bot menunjukkan wave 1 tanpa Penjaga Hutan selalu kalah
+        // Pemadam tidak bisa menyerang destroyer, dan uji bot menunjukkan wave 1 tanpa Penjaga Hutan selalu kalah
         // (peluang 3 warrior pertama semua Pemadam = 4/35 ≈ 11%). Jadi minimal satu Penjaga Hutan di 3 warrior pertama.
         kantongWarrior.jaminDiAwal(JenisWarrior.PENJAGA_HUTAN, JUMLAH_JAMINAN_PENJAGA);
         List<Integer> cetakanSektor = new ArrayList<>();
@@ -165,6 +204,8 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
         }
         sebarPohon();
 
+        dijeda = false;
+        view.tampilkanJeda(false); // sisa jeda permainan sebelumnya (keluar lewat Space saat dijeda)
         berjalan = true;
         // Thread baru tiap mulai, karena objek Thread tidak bisa di-start dua kali.
         thread = new Thread(this, "game-loop");
@@ -192,8 +233,16 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
                 double y = atas + baris * tinggiSel + JARAK_MIN_POHON / 2
                         + acak.nextDouble() * (tinggiSel - JARAK_MIN_POHON);
                 Pohon p = new Pohon(x, y);
-                // Sel yang jatuh di dekat bunker dilewati (zona aman bunker tetap berlaku).
-                if (p.jarakKe(bunkerDestroyer) > JARAK_AMAN_BUNKER && p.jarakKe(bunkerWarrior) > JARAK_AMAN_BUNKER) {
+                // Sel yang jatuh di dekat bunker dilewati (zona aman bunker tetap berlaku), begitu juga sel yang
+                // sprite pohonnya (jari-jari tampil radius × SKALA_TAMPIL) menyentuh HUD bawah.
+                double rTampil = Pohon.RADIUS * SKALA_TAMPIL;
+                boolean diBawahHud = x + rTampil > HUD_BAWAH_X && y + rTampil > HUD_BAWAH_Y;
+                // Sel juga dibuang jika titik tengah atau salah satu pojok hitbox pohon (± RADIUS) jatuh di tile tanah.
+                double r = Pohon.RADIUS;
+                boolean diTanah = diAtasTanah(x, y) || diAtasTanah(x - r, y - r) || diAtasTanah(x + r, y - r)
+                        || diAtasTanah(x - r, y + r) || diAtasTanah(x + r, y + r);
+                if (!diBawahHud && !diTanah
+                        && p.jarakKe(bunkerDestroyer) > JARAK_AMAN_BUNKER && p.jarakKe(bunkerWarrior) > JARAK_AMAN_BUNKER) {
                     calon.add(p);
                 }
             }
@@ -204,6 +253,16 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
         daftarPohon.addAll(calon.subList(0, Math.min(JUMLAH_POHON, calon.size())));
     }
 
+    /** true jika titik peta (x, y) jatuh di tile tanah PETA_TANAH; di luar mask dianggap rumput. */
+    private static boolean diAtasTanah(double x, double y) {
+        int kolom = (int) Math.floor(x / UKURAN_TILE);
+        int baris = (int) Math.floor(y / UKURAN_TILE);
+        if (baris < 0 || baris >= PETA_TANAH.length || kolom < 0 || kolom >= PETA_TANAH[baris].length()) {
+            return false;
+        }
+        return PETA_TANAH[baris].charAt(kolom) != '.';
+    }
+
     /** Dijalankan thread game; jangan dipanggil langsung. */
     @Override
     public void run() {
@@ -211,13 +270,16 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
 
         while (berjalan) {
             // dt = detik sejak frame lalu; semua gerak dikali dt sehingga tidak bergantung FPS.
+            // waktuLalu tetap dimajukan saat jeda, jadi frame pertama setelah lanjut tidak membawa dt sepanjang jeda.
             long sekarang = System.nanoTime();
             double dt = Math.min((sekarang - waktuLalu) / 1_000_000_000.0, DT_MAKS);
             waktuLalu = sekarang;
 
             List<ObjekGame> salinan;
             synchronized (kunci) {
-                perbarui(dt);
+                if (!dijeda) {
+                    perbarui(dt);
+                }
                 salinan = salinObjek();
             }
             // Di luar synchronized: View tidak perlu menahan kunci, EDT bebas memproses input.
@@ -231,7 +293,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
             }
         }
 
-        // Satu-satunya titik akhir permainan (Space maupun Game Over): simpan, kembali ke menu, tampilkan ringkasan.
+        // Satu-satunya titik akhir permainan (Space maupun Game Over): simpan, lalu tampilkan layar Game Over.
         boolean tersimpan = true;
         try {
             tabel.akumulasi(username, data.getJumlahDestroyer(), data.getJumlahFire(), data.hitungAchievement());
@@ -239,15 +301,16 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
             tersimpan = false; // diberitahukan ke pemain lewat ringkasan, bukan hanya di konsol
             System.err.println("Gagal menyimpan hasil permainan: " + e.getMessage());
         }
-        // Urutan ini disengaja: keduanya antre di EDT (FIFO), jadi menu (tabel sudah dimuat ulang) tampil dulu,
-        // lalu ringkasan muncul di atasnya; pemain langsung melihat nilai di tabel ikut bertambah.
-        view.kembaliKeMenu();
+        // Tidak langsung kembali ke menu: View menampilkan layar Game Over di atas peta terakhir,
+        // dan pemain sendiri yang kembali ke menu lewat tombolnya. Pindah layar murni urusan View.
         view.tampilkanRingkasan(alasanGameOver, data, tersimpan);
     }
 
     /** Urutan list = urutan gambar: yang ditambahkan belakangan tampil di atas. */
     private List<ObjekGame> salinObjek() {
-        List<ObjekGame> salinan = new ArrayList<>();
+        // Kapasitas awal = jumlah objek: ArrayList tidak perlu membesarkan (menyalin ulang) array-nya di tengah jalan.
+        List<ObjekGame> salinan = new ArrayList<>(2 + daftarPohon.size() + daftarApi.size() + daftarDestroyer.size()
+                + daftarWarrior.size() + daftarTembakan.size() + daftarBantuan.size());
         salinan.add(bunkerDestroyer);
         salinan.add(bunkerWarrior);
         salinan.addAll(daftarPohon);
@@ -269,6 +332,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
         } else if (wave.getSisaDestroyer() == 0 && daftarDestroyer.isEmpty()) {
             wave.mulaiWaveBerikutnya();
             data.setNomorWave(wave.getNomor());
+            view.mainkanEfek(JenisSuara.WAVE_BARU);
         }
         // Dicek dulu agar jadwal warrior tertahan (tidak hangus) selama peta penuh.
         if (daftarWarrior.size() < MAKS_WARRIOR && wave.waktunyaWarrior(dt, daftarWarrior.isEmpty())) {
@@ -347,8 +411,20 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
             if (t.perbarui(dt)) {
                 if (t.isDariDestroyer()) {
                     if (t.getTarget() instanceof EcoWarrior w) {
+                        // Dicek aktif sebelum & sesudah: dua bola api bisa kena warrior yang sama di frame yang sama,
+                        // suara gugur hanya untuk bola api yang benar-benar membuat HP jadi 0.
+                        boolean hidupSebelum = w.isAktif();
                         w.terimaKerusakan(t.getKerusakan());
+                        if (hidupSebelum && !w.isAktif()) {
+                            view.mainkanEfek(w instanceof Pemadam ? JenisSuara.PEMADAM_MATI
+                                                                  : JenisSuara.PENJAGA_HUTAN_MATI);
+                        }
                     } else if (t.getTarget() instanceof Bunker b) {
+                        // Alarm hanya di awal serangan (peringatan belum aktif), bukan tiap bola api:
+                        // beberapa penembak sekaligus akan membuat sirene berbunyi tanpa henti.
+                        if (!b.sedangDiserang()) {
+                            view.mainkanEfek(JenisSuara.BUNKER_DISERANG);
+                        }
                         b.terimaKerusakan(t.getKerusakan()); // hanya Bunker Eco Warrior yang ditembak
                     } else if (t.getTarget() instanceof Pohon p && p.getStatus() == StatusPohon.SEHAT
                                && p.terimaBolaApi()) {
@@ -444,6 +520,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
         u.pindahKe(x, y);
     }
 
+    /** Satu destroyer keluar dari bunker destroyer dengan kecepatan, HP, dan jeda serang menurut wave saat ini. */
     private void spawnDestroyer() {
         double kecepatan = KECEPATAN_DESTROYER * wave.pengaliKecepatan();
         double x = bunkerDestroyer.getX();
@@ -471,7 +548,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
         Pohon terdekat = null;
         double jarakTerdekat = batasJarak;
         for (Pohon p : daftarPohon) {
-            double jarak = Math.hypot(p.getX() - x, p.getY() - y); // jarak Euclidean, sama seperti ObjekGame.jarakKe
+            double jarak = p.jarakKe(x, y); // jarak Euclidean milik ObjekGame (sqrt, lebih cepat dari Math.hypot)
             if (p.getStatus() == StatusPohon.SEHAT && jarak <= jarakTerdekat) {
                 terdekat = p;
                 jarakTerdekat = jarak;
@@ -480,9 +557,11 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
         return terdekat;
     }
 
+    /** Pohon jadi TERBAKAR dan satu objek Api baru menempel di atasnya. */
     private void nyalakanApi(Pohon pohon) {
         pohon.bakar();
         daftarApi.add(new Api(pohon, HP_API));
+        view.mainkanEfek(JenisSuara.POHON_TERBAKAR); // satu titik untuk semua sebab: penyembur, bola api, api menyebar
     }
 
     /** radiusEfek 0 → hanya target; > 0 (bom air) → semua api & destroyer di sekitar titik jatuh. */
@@ -516,13 +595,18 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
         if (sasaran instanceof Api api) {
             if (api.terimaAir(jumlahAir)) {
                 data.tambahFire();
+                view.mainkanEfek(JenisSuara.API_PADAM);
             }
         } else if (sasaran instanceof Destroyer destroyer) {
             if (destroyer.terimaAir(jumlahAir)) {
                 data.tambahDestroyer();
+                view.mainkanEfek(JenisSuara.DESTROYER_LUMPUH);
             }
         } else if (sasaran instanceof Pohon pohon) {
-            pohon.siram(jumlahAir); // menyiram pohon hangus tidak menambah skor (soal: achievement dari destroyer & fire)
+            // Menyiram pohon hangus tidak menambah skor (soal: achievement dari destroyer & fire).
+            if (pohon.siram(jumlahAir)) {
+                view.mainkanEfek(JenisSuara.POHON_TUNAS); // true tepat saat pohon menjadi TUNAS
+            }
         } else if (sasaran instanceof Bunker bunker) {
             bunker.perbaiki(jumlahAir); // perbaikan Penjaga Hutan; juga tidak menambah skor
         }
@@ -541,8 +625,9 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
             }
         }
         data.setHutanTerbakar((double) rusak / daftarPohon.size()); // untuk HUD
-        if (data.getHutanTerbakar() > BATAS_HUTAN_TERBAKAR) {
-            return "Lebih dari 60% hutan terbakar!";
+        // >= (bukan >): batas 1 = semua pohon, dan rasio tidak pernah melebihi 1.
+        if (data.getHutanTerbakar() >= BATAS_HUTAN_TERBAKAR) {
+            return "Seluruh hutan terbakar!";
         }
         return null;
     }
@@ -550,13 +635,15 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
     @Override
     public void mouseDiklik(int x, int y) {
         synchronized (kunci) {
-            if (!berjalan) {
+            if (!berjalan || dijeda) {
                 return;
             }
 
             // Mode bidik kartu bantuan udara: klik ini = titik siram, bukan memilih target warrior.
             KartuBantuan membidik = data.getKartuMembidik();
             if (membidik != null) {
+                view.mainkanEfek(membidik.getJenis() == JenisBantuan.HELIKOPTER
+                        ? JenisSuara.HELIKOPTER : JenisSuara.PESAWAT);
                 daftarBantuan.add(membidik.berangkatkan(x, y));
                 return;
             }
@@ -586,7 +673,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
                     }
                 }
             }
-            // Paling akhir: Bunker Eco Warrior yang rusak, untuk diperbaiki Penjaga Hutan (5 Des). Memakai hitbox aslinya
+            // Paling akhir: Bunker Eco Warrior yang rusak, untuk diperbaiki Penjaga Hutan. Memakai hitbox aslinya
             // (mengenai), bukan kenaKlik: sprite bunker tidak diskalakan seperti unit, badan bangunannya = radius 50.
             if (target == null && bunkerWarrior.perluPerbaikan() && bunkerWarrior.mengenai(x, y)) {
                 target = bunkerWarrior;
@@ -595,15 +682,18 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
                 return; // keputusan §9 no. 5: klik di area kosong diabaikan
             }
 
-            // Keputusan §9 no. 6 (direvisi 2 Des): warrior terdekat harfiah, sibuk atau tidak, sesuai soal.
-            // Semula warrior bebas didahulukan, sehingga warrior yang sedang memadamkan api tidak bisa dialihkan
-            // ke destroyer di sebelahnya selama masih ada warrior bebas di tempat lain.
+            // Keputusan §9 no. 6: warrior terdekat harfiah, sibuk atau tidak, sesuai soal.
             // Warrior yang sudah menangani target ini dilewati: klik ulang = bala bantuan dari warrior terdekat
             // berikutnya. Tanpa ini klik ulang jatuh ke warrior yang sama, jadi warrior yang jauh tak pernah datang.
-            // Revisi 5 Des: "terdekat" diukur dengan waktu (jalan + menangani), bukan jarak; lihat cariWarriorTercepat.
+            // "Terdekat" diukur dengan waktu (jalan + menangani), bukan jarak; lihat cariWarriorTercepat.
             EcoWarrior terpilih = cariWarriorTercepat(target);
             if (terpilih != null) {
                 terpilih.setTarget(target);
+                view.mainkanEfek(JenisSuara.KLIK_TARGET);
+            } else {
+                // Target sah tetapi tak ada warrior yang bisa/bebas menanganinya (mis. semua Pemadam terkunci):
+                // bunyi "tertolak" memberi tahu pemain bahwa kliknya tidak berefek. Klik area kosong tetap diam.
+                view.mainkanEfek(JenisSuara.KLIK_GAGAL);
             }
         }
     }
@@ -643,12 +733,10 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
 
     /**
      * Sasaran favorit warrior (polymorphism lebihSuka) terdekat yang masih bisa ditarget dalam batasJarak; null jika
-     * tidak ada. Revisi 5 Des: fallback ke sasaran apa saja dihapus. Dulu Penjaga Hutan yang selesai tugas lanjut
-     * memadamkan api di dekatnya (air 1), sementara Pemadam di sebelahnya diam karena tanpa klik ia tidak menyerang.
-     * Kini lanjutan hanya ke sasaran spesialisasi: Pemadam → api, Penjaga Hutan → destroyer. Klik tetap bebas jenis.
-     * Revisi 5 Des (aturan satu api satu Pemadam): api yang sudah dipegang spesialis api lain dilewati.
-     * Revisi 5 Des: cabang "Penjaga Hutan membantu api yang sedang dipadamkan Pemadam" dihapus, karena Penjaga Hutan
-     * kini tidak bisa menangani api sama sekali (PenjagaHutan.bisaMenangani).
+     * tidak ada.
+     * Lanjutan hanya ke sasaran spesialisasi: Pemadam → api, Penjaga Hutan → destroyer. Klik tetap bebas jenis.
+     * Aturan satu api satu Pemadam: api yang sudah dipegang spesialis api lain dilewati.
+     * Penjaga Hutan tidak bisa menangani api sama sekali (PenjagaHutan.bisaMenangani).
      */
     private ObjekGame cariSasaranTerdekat(EcoWarrior asal, double batasJarak) {
         List<ObjekGame> sasaran = new ArrayList<>(daftarApi);
@@ -686,16 +774,16 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
     }
 
     /**
-     * Klik pemain (5 Des): warrior dengan perkiraanWaktuSelesai terkecil, yaitu "terdekat" dalam ukuran waktu.
+     * Klik pemain: warrior dengan perkiraanWaktuSelesai terkecil, yaitu "terdekat" dalam ukuran waktu.
      * Spesialis yang sedikit lebih jauh tetap menang (Pemadam untuk api/pohon hangus, Penjaga Hutan untuk destroyer
      * ber-HP tinggi), tetapi kalah jika jaraknya terlalu jauh. Warrior yang target-nya sudah objek ini dilewati
      * (bala bantuan). null jika tidak ada warrior yang memenuhi.
-     * Satu api satu Pemadam (5 Des): jika api sudah dipegang spesialis api, spesialis api lain dilewati. Berlaku juga
+     * Satu api satu Pemadam: jika api sudah dipegang spesialis api, spesialis api lain dilewati. Berlaku juga
      * untuk pohon hangus. Penjaga Hutan tidak bisa menangani api/pohon (bisaMenangani), jadi klik ulang api yang sudah
      * dipegang Pemadam tidak berefek.
-     * Klik destroyer (revisi 5 Des): hanya Penjaga Hutan (Pemadam ditolak bisaMenangani), yang tercepat di antaranya;
+     * Klik destroyer: hanya Penjaga Hutan (Pemadam ditolak bisaMenangani), yang tercepat di antaranya;
      * tidak ada yang memenuhi (mis. semua sudah menangani destroyer ini atau terkunci) → null, klik tak berefek.
-     * Jalan tengah (5 Des, pilihan Dani): untuk klik destroyer, Penjaga Hutan yang sedang memegang destroyer lain yang
+     * Jalan tengah (pilihan Dani): untuk klik destroyer, Penjaga Hutan yang sedang memegang destroyer lain yang
      * masih aktif baru dipilih jika tidak ada Penjaga lain yang memenuhi. Tanpa ini klik destroyer baru sering
      * mencabut Penjaga dari destroyer yang hampir lumpuh (uji bot: 90% klik destroyer efektif), sehingga destroyer
      * jarang lumpuh. Berbeda dengan kunci penuh, saat semua Penjaga sibuk pemain tetap bisa mengalihkan satu Penjaga.
@@ -723,7 +811,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
             if (target instanceof Bunker && !w.bisaMemperbaiki()) {
                 continue;
             }
-            // Revisi 5 Des: Pemadam tidak bisa menyerang destroyer → klik destroyer tanpa Penjaga Hutan tersedia tak berefek.
+            // Pemadam tidak bisa menyerang destroyer → klik destroyer tanpa Penjaga Hutan tersedia tak berefek.
             if (!w.bisaMenangani(target)) {
                 continue;
             }
@@ -736,7 +824,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
                 continue;
             }
             if (terkunciPadaTugas(w, target)) {
-                continue; // 5 Des: spesialis yang sedang memegang sasaran favoritnya tidak dialihkan ke target klik mana pun
+                continue; // spesialis yang sedang memegang sasaran favoritnya tidak dialihkan ke target klik mana pun
             }
             double waktu = w.perkiraanWaktuSelesai(target, sisaAir);
             if (waktu < waktuTercepat) {
@@ -749,10 +837,10 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
 
     /**
      * true jika warrior sedang memegang sasaran favoritnya (lebihSuka) yang masih bisa ditarget: Pemadam dengan api
-     * menyala atau pohon hangus yang belum jadi tunas, Penjaga Hutan dengan destroyer. Warrior seperti ini dikunci (5 Des): klik destroyer, api lain, maupun
+     * menyala atau pohon hangus yang belum jadi tunas, Penjaga Hutan dengan destroyer. Warrior seperti ini dikunci: klik destroyer, api lain, maupun
      * pohon hangus lain tidak mengalihkannya, agar tugas tidak ditinggal setengah jalan.
      * Pohon yang ditarget warrior selalu HANGUS (hanya klik yang memilihnya); jadi TUNAS → bisaDitarget false → kunci lepas.
-     * Revisi 5 Des: Penjaga Hutan yang memegang destroyer terkunci terhadap klik api, pohon, dan bunker, tetapi boleh
+     * Penjaga Hutan yang memegang destroyer terkunci terhadap klik api, pohon, dan bunker, tetapi boleh
      * dipindah ke destroyer lain (klik), karena destroyer bergerak dan menyerang sehingga pemain perlu bisa memilih
      * destroyer mana yang dikejar. Penjaga Hutan yang sedang memperbaiki bunker tidak terkunci (bunker bukan lebihSuka-nya).
      * klik = target yang baru diklik pemain.
@@ -837,6 +925,7 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
         w.jagaDi(x, y);
     }
 
+    /** true jika titik (x, y) berjarak ≥ JARAK_MIN_POS_JAGA dari pos jaga semua warrior yang sudah ada. */
     private boolean jauhDariPosLain(double x, double y) {
         for (EcoWarrior lain : daftarWarrior) {
             if (Math.hypot(x - lain.getPosJagaX(), y - lain.getPosJagaY()) < JARAK_MIN_POS_JAGA) {
@@ -850,7 +939,10 @@ public class GamePresenterImpl implements KontrakGamePresenter, Runnable {
     public void tombolDitekan(char tombol) {
         if (berjalan && tombol == ' ') {
             berjalan = false; // hasil disimpan di akhir run(), bukan di sini (EDT)
-        } else {
+        } else if (berjalan && tombol == TOMBOL_JEDA) {
+            dijeda = !dijeda; // hanya EDT yang menulis, jadi baca-lalu-tulis ini tidak berebut dengan thread game
+            view.tampilkanJeda(dijeda);
+        } else if (!dijeda) { // selama jeda tombol kartu diabaikan
             // Tombol kartu bantuan udara (H = Helikopter, P = Pesawat): SIAP ⇄ MEMBIDIK. Kartu yang tidak bisa dipilih
             // (terkunci, bertugas, pendinginan) diabaikan, tanpa membatalkan bidikan kartu lain.
             synchronized (kunci) { // status juga diubah thread game (pendinginan selesai)

@@ -30,22 +30,20 @@ import java.util.List;
  * | Jeda spawn warrior   | 2.5  | -0.1            | 1.0   |
  * | Bonus HP warrior     | 0    | +1 tiap 3 wave  | 3     |
  *
- * Nilai awal disetel 28 Nov (destroyer 5→6, jeda 3→2,5 s, spesial 0→10%, api menyebar 8→6 s, warrior 4→3)
- * karena wave awal terlalu mudah; paket 8 destroyer / jeda 2 s ternyata terlalu sulit. Target: akhir wave 1 ±20–30% terbakar.
+ * Nilai awal disetel lewat uji bot: paket 8 destroyer / jeda 2 s terlalu sulit, nilai lebih rendah terlalu mudah.
+ * Target: akhir wave 1 ±20–30% terbakar.
  *
- * Batas disetel 1 Des: semula destroyer menguat di tiga sumbu yang saling mengali (jumlah × HP × kecepatan serang)
- * sedangkan warrior hanya di jumlah dan berhenti di wave 8, sehingga kesulitan melonjak di wave 9–11.
- * Maka jeda serang dibatasi 0,8 s (bukan 0,5), jumlah warrior baru berhenti di wave 11 (bukan 8),
- * dan warrior ikut menguat lewat HP. Hasil di wave 11: Pemadam (HP 6) vs destroyer HP 8 → Pemadam menang tipis
- * (4,0 s vs 4,8 s); wave 1 tidak berubah.
+ * Batas disetel karena destroyer menguat di tiga sumbu yang saling mengali (jumlah × HP × kecepatan serang).
+ * Agar kesulitan tidak melonjak, jeda serang dibatasi 0,8 s dan warrior ikut menguat lewat HP.
+ * Hasil di wave 11: Pemadam (HP 6) vs destroyer HP 8 → Pemadam menang tipis (4,0 s vs 4,8 s).
  *
- * Jeda api menyebar 6 → 8 s (5 Des, setelah Penjaga Hutan tidak lagi memadamkan api). Api menyebar tiap jeda sampai
+ * Jeda api menyebar awal 8 s, karena hanya Pemadam yang memadamkan api. Api menyebar tiap jeda sampai
  * hangus di Api.LAMA_HANGUS (12 s), jadi jeda ≥ 6 = 1 api anak, jeda < 6 = 2 api anak (api berlipat ganda).
  * Dengan awal 6, lipat ganda sudah mulai wave 2 (5,5 s); dengan awal 8 baru mulai wave 6.
- * Uji bot "peran" (Penjaga → destroyer, Pemadam → api): kalah wave 1 12,5% → 7,5%, median wave kalah 2 → 3.
+ * Uji bot "peran" (Penjaga → destroyer, Pemadam → api): kalah wave 1 7,5%, median wave kalah 3.
  *
- * Jumlah warrior disamakan dengan jumlah destroyer (5 Des, pilihan Dani "1:1"): semula 3 (+1, batas 13) = rasio 2:1
- * yang melebar jadi 30:13 sejak wave 12, dan mayoritas kalah di wave 2–3 (destroyer 8 vs warrior 4).
+ * Jumlah warrior sama dengan jumlah destroyer (pilihan Dani "1:1"). Dengan rasio 2:1, mayoritas kalah di
+ * wave 2–3 (destroyer 8 vs warrior 4).
  * Catatan: warrior yang selamat tetap di peta antar-wave (destroyer tidak), jadi di lapangan warrior bisa lebih banyak.
  */
 public class Wave {
@@ -59,8 +57,8 @@ public class Wave {
     private final JadwalSpawn jadwalDestroyer = new JadwalSpawn();
     private final JadwalSpawn jadwalWarrior = new JadwalSpawn();
 
-    // Kantong acak jenis destroyer (5 Des): komposisi wave tetap = kuota dari tabel, hanya urutannya yang diacak.
-    // Semula tiap destroyer diundi bebas, sehingga wave yang sama bisa berisi 0 atau 3 penembak tergantung nasib.
+    // Kantong acak jenis destroyer: komposisi wave tetap = kuota dari tabel, hanya urutannya yang diacak.
+    // Tanpa kantong (tiap destroyer diundi bebas), wave yang sama bisa berisi 0 atau 3 penembak tergantung nasib.
     private KantongAcak<JenisDestroyer> kantongDestroyer;
     // Pecahan kuota yang belum menjadi destroyer utuh, dibawa ke wave berikutnya (mis. wave 1: 6 × 10% = 0,6 spesial
     // → 0 sekarang, 0,6 ikut dihitung di wave 2). Jumlah total spesial/penembak dalam jangka panjang tetap sesuai tabel.
@@ -73,10 +71,8 @@ public class Wave {
         jadwalDestroyer.isi(jumlahDestroyer());
         isiKantongDestroyer();
         jadwalWarrior.isi(jumlahWarrior() + bonusWarriorAwal);
-        // Wave 1 TANPA istirahat dan destroyer keluar lebih dulu (5 Des, pilihan Dani "opsi A"): destroyer pertama
+        // Wave 1 TANPA istirahat dan destroyer keluar lebih dulu (pilihan Dani "opsi A"): destroyer pertama
         // di 2,5 s, warrior baru mulai dijadwalkan setelahnya (lihat waktunyaWarrior) → warrior 5,0 s, 7,5 s, 10,0 s.
-        // Menggantikan versi "warrior dulu" (istirahat 5 s di wave 1, warrior 2,5 s & 5,0 s, destroyer 7,5 s) yang
-        // dibuat untuk wave 1 bimodal (uji bot 1 Des: ±45% game kalah di wave 1). Risiko itu kembali; perlu uji bot.
         timerJeda = 0;
     }
 
@@ -93,7 +89,7 @@ public class Wave {
     }
 
     /**
-     * Berbeda dengan destroyer, jadwal warrior TIDAK ditahan jeda istirahat (5 Des): Bunker Eco Warrior bersiap
+     * Berbeda dengan destroyer, jadwal warrior TIDAK ditahan jeda istirahat: Bunker Eco Warrior bersiap
      * selama istirahat, jadi warrior sudah berjaga saat destroyer wave berikutnya datang.
      * Pengecualian wave 1: jadwal warrior ditahan sampai destroyer pertama keluar (permainan dibuka oleh serangan).
      *
@@ -160,21 +156,24 @@ public class Wave {
         return Math.min(6 + (nomor - 1) * 2, 30);
     }
 
+    /** Detik antar-destroyer keluar dari bunker: 2,5 s, −0,2 s per wave, paling cepat 0,8 s. */
     public double jedaSpawn() {
         return Math.max(2.5 - (nomor - 1) * 0.2, 0.8);
     }
 
+    /** Pengali kecepatan destroyer (dikali KECEPATAN_DESTROYER di Presenter): 1,0×, +5% per wave, batas 2,0×. */
     public double pengaliKecepatan() {
         return Math.min(1.0 + (nomor - 1) * 0.05, 2.0);
     }
 
+    /** HP destroyer yang lahir di wave ini: 3, +1 tiap 2 wave, batas 8. */
     public int hpDestroyer() {
         // Pembagian int membulatkan ke bawah: wave 1–2 → 3, wave 3–4 → 4, dst.
         return Math.min(3 + (nomor - 1) / 2, 8);
     }
 
     /**
-     * Porsi destroyer spesial (penembak yang langsung menyerang Bunker Eco Warrior). Sejak 5 Des dipakai sebagai
+     * Porsi destroyer spesial (penembak yang langsung menyerang Bunker Eco Warrior). Dipakai sebagai
      * kuota per wave (isiKantongDestroyer), bukan peluang undian per destroyer; nama method dipertahankan.
      */
     public double peluangSpesial() {
@@ -183,7 +182,7 @@ public class Wave {
 
     /**
      * Peluang DestroyerPenembak. Batas spesial (0,30) + batas penembak (0,30) = 0,60, jadi penyembur api biasa
-     * selalu minimal 40%. (Semula 0,60 + 0,40 = 1,00: sejak wave 6 penyembur biasa tidak pernah muncul.)
+     * selalu minimal 40%.
      */
     public double peluangPenembak() {
         return Math.min(0.20 + (nomor - 1) * 0.05, 0.30);
@@ -194,6 +193,10 @@ public class Wave {
         return Math.max(1.0 - (nomor - 1) * 0.05, 0.8);
     }
 
+    /**
+     * Detik sampai api menyebar ke pohon sehat terdekat: 8 s, −0,5 s per wave, batas 3 s. Api hangus setelah 12 s,
+     * jadi jeda ≥ 6 s = paling banyak 1 anak api, < 6 s = 2 anak (penyebaran berlipat ganda mulai wave 6).
+     */
     public double jedaSebarApi() {
         return Math.max(8.0 - (nomor - 1) * 0.5, 3.0);
     }
@@ -208,6 +211,7 @@ public class Wave {
         return Math.min((nomor - 1) / 3, 3);
     }
 
+    /** Detik antar-warrior keluar dari Bunker Eco Warrior: 2,5 s, −0,1 s per wave, paling cepat 1,0 s. */
     public double jedaSpawnWarrior() {
         return Math.max(2.5 - (nomor - 1) * 0.1, 1.0);
     }
