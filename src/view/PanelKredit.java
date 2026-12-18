@@ -40,7 +40,7 @@ public class PanelKredit extends JPanel {
     // {bagian, pembuat}: kolom kiri emas, kolom kanan teks terang.
     private static final String[][] DAFTAR = {
         {"Program & desain", "Dani Eka Saputra (NIM 2501158)"},
-        {"Sprite & latar", "dibuat sendiri di Pixelwright"},
+        {"Sprite & latar", "digenerate AI menggunakan Pixelwright"},
         {"Font HUD", "Upheaval TT - Brian Kent"},
         {"Font menu", "Coolvetica - Ray Larabie"},
         {"Efek suara", "Arcade Sound FX Pack - Chequered Ink (CC0)"},
