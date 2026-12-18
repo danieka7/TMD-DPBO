@@ -41,10 +41,7 @@ public class JendelaUtama extends JFrame {
     // juga berlaku di permainan. Dibuat paling awal karena kedua panel membutuhkannya.
     private final PemutarSuara pemutar = new PemutarSuara();
 
-    /**
-     * Satu JFrame untuk seluruh program: panel menu dan panel game ditumpuk di CardLayout, jadi pindah layar
-     * cukup tataKartu.show tanpa membuka jendela baru.
-     */
+    /** Menyusun kartu menu & game, bingkai 16:9, ukuran jendela awal, dan tombol F11. */
     public JendelaUtama() {
         super("Eco Warrior");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
@@ -116,7 +113,7 @@ public class JendelaUtama extends JFrame {
         }
     }
 
-    /** Tabel dimuat ulang karena data bisa berubah setelah bermain. */
+    /** Pindah ke menu. Tabel dimuat ulang karena data bisa berubah setelah bermain. */
     public void tampilkanMenu() {
         tataKartu.show(wadah, KARTU_MENU);
         panelMenu.segarkan();

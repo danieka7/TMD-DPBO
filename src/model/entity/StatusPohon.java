@@ -9,11 +9,11 @@
 package model.entity;
 
 /**
- * Siklus: SEHAT → TERBAKAR (ada Api) → HANGUS (api dibiarkan terlalu lama) → TUNAS (setelah disiram warrior,
- * tidak otomatis) → SEHAT (tumbuh sendiri setelah beberapa detik).
- * TUNAS tidak bisa dibakar/diincar destroyer karena semua pencarian pohon hanya memilih SEHAT.
- * Persentase selain SEHAT (TERBAKAR + HANGUS + TUNAS) menentukan Game Over "seluruh hutan terbakar",
- * jadi hutan baru dianggap pulih setelah tunas tumbuh penuh.
+ * Siklus pohon:
+ *   SEHAT → TERBAKAR (ada Api) → HANGUS (api dibiarkan terlalu lama)
+ *         → TUNAS (setelah disiram warrior) → SEHAT (tumbuh sendiri setelah beberapa detik).
+ * Destroyer hanya mengincar pohon SEHAT, jadi TUNAS aman dari api.
+ * Semua status selain SEHAT dihitung "terbakar" untuk Game Over: hutan baru pulih setelah tunas tumbuh penuh.
  */
 public enum StatusPohon {
     SEHAT,

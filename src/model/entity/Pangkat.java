@@ -19,17 +19,15 @@ package model.entity;
  * | Komandan hutan | 3000   | + HP Bunker Eco Warrior +20%, bantuan Helikopter  |
  * | Legenda hutan  | 5000   | bantuan Pesawat (Helikopter tetap tersedia)       |
  *
- * Bantuan udara terbuka lewat JenisBantuan.terbukaUntuk(pangkat): tiap jenis punya kartu & pendinginan sendiri.
- * Bonus sengaja kecil dan berbatas agar pemain lama tetap tertantang (sama seperti batas atas di Wave).
- * Urutan konstanta = urutan syarat dari kecil ke besar; dari() bergantung pada urutan ini.
- * Level Ranger (500, membuka Penjaga Hutan) dihapus bersama sistem unlock warrior.
+ * Bantuan udara diatur JenisBantuan.terbukaUntuk(pangkat).
+ * Bonus sengaja kecil dan berbatas agar pemain lama tetap tertantang.
+ * Urutan konstanta = urutan syarat dari kecil ke besar; dari() dan JenisBantuan bergantung pada urutan ini.
  */
 public enum Pangkat {
 
     RELAWAN(0, 0, 0),
     RANGER_SENIOR(1500, 1, 0),
     KOMANDAN_HUTAN(3000, 1, 20),
-    // Bonus warrior & HP bunker sama dengan Komandan (bertumpuk). Bantuan udara diatur JenisBantuan, bukan di sini.
     LEGENDA_HUTAN(5000, 1, 20);
 
     private final int syaratAchievement;

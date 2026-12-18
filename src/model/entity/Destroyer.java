@@ -9,12 +9,11 @@
 package model.entity;
 
 /**
- * Pion pembakar: cari pohon terdekat dari titik wilayahnya, jalan sampai pohon masuk jangkauan senjata, bakar dari jauh, ulangi;
- * lumpuh bila HP habis karena air. Presenter yang mencarikan pohon (butuh daftar semua pohon) dan membuat Api.
- * Pembagian peran: bawaan destroyer TIDAK menyerang, hanya membakar pohon (penyembur api).
- * Subkelas yang bisa menyerang warrior & bunker meng-override bisaMenyerang() dan serang() (DestroyerPenembak);
- * destroyer spesial (langsung menuju Bunker Eco Warrior, keputusan §9 no. 1) selalu penembak.
- * Cara membakar pohon (bakar) abstrak, diisi tiap subkelas, sama seperti tembak() di EcoWarrior.
+ * Induk abstrak pembakar hutan. Siklusnya: cari pohon terdekat dari titik wilayah, jalan sampai pohon masuk
+ * jangkauan, bakar, ulangi; lumpuh bila HP habis karena air.
+ * Presenter yang mencarikan pohon (butuh daftar semua pohon) dan membuat Api.
+ * Bawaan destroyer tidak menyerang; subkelas penyerang meng-override bisaMenyerang() dan serang().
+ * Cara membakar pohon (bakar) diisi tiap subkelas.
  */
 public abstract class Destroyer extends Unit {
 
@@ -52,14 +51,12 @@ public abstract class Destroyer extends Unit {
     // Dibaca View untuk menggambar semburan api.
     private ObjekGame sasaranAktif;
 
-    // Sisa detik kebal (tidak bisa ditarget air/klik); diisi Presenter saat keluar dari bunker agar tidak langsung
-    // dilumpuhkan warrior yang berjaga di dekat bunker (spawn kill).
+    // Sisa detik kebal (tidak bisa ditarget). Diisi Presenter saat keluar dari bunker untuk mencegah spawn kill.
     private double timerKebal;
-    private double lamaKebal; // durasi awal kebal, pembagi getFraksiKebal (View: perisai menyusut & berkedip)
+    private double lamaKebal; // durasi awal kebal, untuk getFraksiKebal
 
     // Titik pusat "wilayah" destroyer, diundi Presenter saat lahir. Pohon dicari terdekat dari titik ini,
-    // bukan dari posisi destroyer: semua destroyer lahir di bunker kiri bawah, jadi pencarian dari posisinya sendiri
-    // selalu menghabiskan hutan kiri dulu.
+    // bukan dari posisi destroyer, agar tidak semua destroyer membakar hutan dekat bunkernya.
     private double xWilayah;
     private double yWilayah;
 
@@ -113,10 +110,7 @@ public abstract class Destroyer extends Unit {
         return jangkauanSerang;
     }
 
-    /**
-     * Anti spawn kill: kebal selama detik ini (bisaDitarget false). lamaKebal disimpan agar View bisa menggambar
-     * busur sisa waktu perisai (getFraksiKebal).
-     */
+    /** Anti spawn kill: kebal (bisaDitarget false) selama sekian detik. */
     public void beriKebal(double detik) {
         timerKebal = detik;
         lamaKebal = detik;
@@ -126,15 +120,12 @@ public abstract class Destroyer extends Unit {
         return timerKebal > 0;
     }
 
-    /** Sisa kebal 1 (baru keluar bunker) → 0 (habis). 0 jika tidak pernah diberi kebal. */
+    /** Sisa kebal 1 (baru keluar bunker) → 0 (habis); dipakai View untuk perisai yang menyusut. */
     public double getFraksiKebal() {
         return lamaKebal > 0 ? Math.max(0, timerKebal / lamaKebal) : 0;
     }
 
-    /**
-     * Titik wilayah acak yang diundi Presenter saat lahir. "Pohon terdekat" dihitung dari titik ini, bukan dari
-     * posisi destroyer, agar destroyer yang lahir di kiri bawah tidak semuanya membakar hutan sebelah kiri.
-     */
+    /** Titik wilayah acak dari Presenter; pohon sasaran dicari terdekat dari titik ini. */
     public void setWilayah(double x, double y) {
         xWilayah = x;
         yWilayah = y;

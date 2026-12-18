@@ -9,15 +9,10 @@
 package model.entity;
 
 /**
- * Bantuan pangkat Legenda hutan (Helikopter tetap tersedia lewat kartunya sendiri). Berbeda dari Helikopter yang melayang di satu titik,
- * pesawat tidak pernah berhenti: lepas landas dari pangkalan, terbang lurus melewati titik klik, lalu terus menjauh
- * dan nonaktif. Air dijatuhkan sepanjang seluruh lintasan:
- * dari pangkalan, melewati titik klik, sampai JARAK_LEWAT sesudahnya, sehingga yang padam berupa satu
- * jalur memanjang dari pangkalan (cocok untuk api yang menyebar berderet).
- *
- * Posisi di lintasan dibaca dari jarakTempuh warisan Unit, jadi Pesawat tidak perlu tahu ukuran peta.
- * Angka (asumsi, belum diuji bot): jatuh tiap 450 × 0,1 = 45 px dengan radius 60, jadi titik di jalur
- * terkena ±2 kali; air 8 per siraman ≥ HP api 8 → api yang terkena satu kali pun langsung padam.
+ * Bantuan pangkat Legenda hutan. Berbeda dari Helikopter yang melayang di satu titik, pesawat tidak pernah berhenti:
+ * terbang lurus dari pangkalan, melewati titik klik, sampai JARAK_LEWAT sesudahnya, lalu nonaktif.
+ * Air dijatuhkan sepanjang lintasan, jadi yang padam berupa satu jalur panjang (cocok untuk api yang berderet).
+ * Air 8 per siraman ≥ HP api 8, jadi api yang terkena sekali langsung padam.
  */
 public class Pesawat extends BantuanUdara {
 
@@ -30,8 +25,8 @@ public class Pesawat extends BantuanUdara {
 
     public static final double JARAK_LEWAT = 300;      // piksel terbang melewati titik klik; public untuk bidikan View
 
-    // Arah terbang (vektor satuan) dan titik akhir lintasan, dihitung sekali saat pertama diperbarui
-    // (setelah Presenter memanggil arahkanKe).
+    // Arah terbang (vektor satuan) dan titik akhir lintasan.
+    // Dihitung sekali di perbarui pertama, karena tujuan baru diketahui setelah arahkanKe.
     private double arahX;
     private double arahY;
     private double akhirX;

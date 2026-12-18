@@ -14,37 +14,37 @@ package presenter;
  */
 public interface KontrakGamePresenter {
 
-    // Peta selebar jendela tanpa kamera geser (keputusan §9 no. 4); 16:9 sama dengan area tampil JendelaUtama.
+    // Ukuran peta = ukuran layar (tanpa kamera geser), 16:9 seperti area tampil JendelaUtama.
     int LEBAR_PETA = 1280;
     int TINGGI_PETA = 720;
 
-    // Pohon, api, warrior, dan destroyer digambar View dengan jari-jari radius × SKALA_TAMPIL (sprite diperbesar 2×,
-    // bilangan bulat agar piksel sprite tetap kotak rata). Klik mouse memakai jari-jari tampil yang sama, agar yang
-    // terlihat = yang bisa diklik. Tabrakan, tembakan, dan jangkauan tetap memakai radius asli: keseimbangan tidak berubah.
+    // Sprite digambar View dengan jari-jari radius × SKALA_TAMPIL (bilangan bulat agar piksel tetap kotak).
+    // Klik memakai jari-jari tampil yang sama, sedangkan tabrakan, tembakan, dan jangkauan memakai radius asli.
     int SKALA_TAMPIL = 2;
 
-    // Game Over jika bagian pohon selain SEHAT (terbakar/hangus/tunas) mencapai ini (1 = semua pohon); juga ditampilkan View di HUD.
+    // Game Over jika bagian pohon selain SEHAT mencapai nilai ini (1 = semua pohon).
     double BATAS_HUTAN_TERBAKAR = 1;
 
-    // HUD bawah (kartu bantuan udara + status hutan/bunker) menutupi pojok kanan bawah peta, dari titik ini sampai
-    // tepi peta. Presenter tidak menumbuhkan pohon di sana (api di baliknya tak terlihat dan tak bisa diklik);
-    // View menata HUD bawah mulai titik yang sama, jadi keduanya tidak bisa bergeser sendiri-sendiri.
+    // Pojok kiri atas HUD bawah, yang menutupi pojok kanan bawah peta. Dipakai bersama: View menata HUD dari
+    // titik ini, Presenter tidak menumbuhkan pohon di baliknya.
     int HUD_BAWAH_X = 728;
     int HUD_BAWAH_Y = 608;
 
     /** Siapkan peta baru lalu jalankan thread game. */
     void mulai(String username);
 
-    /** Klik kiri: api/destroyer di (x, y) menjadi target; saat mode bidik bantuan udara, (x, y) = titik siram. */
+    /** Klik kiri: objek di (x, y) menjadi target warrior; saat mode bidik bantuan udara, (x, y) = titik siram. */
     void mouseDiklik(int x, int y);
 
     /** Tombol Esc sebagai char (ASCII 27): jeda ⇄ lanjutkan permainan. */
     char TOMBOL_JEDA = 27;
 
     /**
-     * char, bukan KeyEvent, agar Presenter bebas AWT. ' ' (Space) = hentikan permainan (juga saat dijeda);
-     * TOMBOL_JEDA (Esc) = jeda ⇄ lanjut; 'h' / 'p' = pilih/batal kartu Helikopter / Pesawat
-     * (JenisBantuan.getTombol; juga dikirim View saat kartu diklik). Selama jeda hanya Space dan Esc yang berefek.
+     * Tombol keyboard sebagai char (bukan KeyEvent) agar Presenter bebas AWT.
+     *   ' ' (Space)        = hentikan permainan (juga saat dijeda)
+     *   TOMBOL_JEDA (Esc)  = jeda ⇄ lanjut
+     *   'h' / 'p'          = pilih/batal kartu Helikopter / Pesawat (juga dikirim View saat kartu diklik)
+     * Selama jeda hanya Space dan Esc yang berefek.
      */
     void tombolDitekan(char tombol);
 }

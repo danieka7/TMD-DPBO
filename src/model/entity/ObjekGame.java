@@ -36,9 +36,8 @@ public abstract class ObjekGame {
 
     /** Jarak Euclidean; dipakai mencari Eco Warrior terdekat dan pohon terdekat. */
     public double jarakKe(double tx, double ty) {
-        // akar(dx² + dy²), bukan Math.hypot: hypot menjaga dari overflow saat dikuadratkan tetapi
-        // ±3,7× lebih lambat (uji: 12 vs 3,3 ns per panggilan). Method ini dipanggil ribuan kali per frame (cari
-        // terdekat, tabrakan, jangkauan), dan koordinat peta paling besar ±1500 px, jauh dari batas overflow double.
+        // sqrt(dx² + dy²) lebih cepat dari Math.hypot, dan method ini dipanggil ribuan kali per frame.
+        // Perlindungan overflow milik hypot tidak dibutuhkan: koordinat peta hanya ratusan piksel.
         double dx = tx - x;
         double dy = ty - y;
         return Math.sqrt(dx * dx + dy * dy);

@@ -9,8 +9,9 @@
 package model.entity;
 
 /**
- * Spesialis api: selang air (pancarannya digambar View selama MENYERANG) memadamkan api dalam 2 detik (sama dengan penyembur membakar pohon),
- * tetapi tidak bisa menyerang destroyer. Cepat, HP kecil. Jenis 1, bobot undian 4.
+ * Spesialis api: cepat, HP kecil, bersenjata selang air.
+ * Memadamkan api dalam 2 detik (sama dengan lama penyembur membakar pohon) dan menyiram pohon hangus.
+ * Tidak bisa menyerang destroyer; itu tugas PenjagaHutan.
  */
 public class Pemadam extends EcoWarrior {
 
@@ -22,8 +23,7 @@ public class Pemadam extends EcoWarrior {
 
     private static final double KECEPATAN_AIR = 280;
 
-    // Spesialisasi: kuat ke api. Tidak bisa menyerang destroyer sama sekali (lihat bisaMenangani),
-    // jadi tidak ada nilai air ke destroyer; destroyer sepenuhnya tugas PenjagaHutan.
+    // Tidak ada nilai air ke destroyer karena Pemadam menolak destroyer (lihat bisaMenangani).
     private static final int AIR_KE_API = 2;       // HP api 8 → 4 semprotan × 0,5 s = 2,0 s
 
     /** @param bonusHp dari Wave.bonusHpWarrior(): warrior di wave tinggi lahir lebih tahan */
@@ -32,17 +32,17 @@ public class Pemadam extends EcoWarrior {
     }
 
     /**
-     * Air selang langsung sampai: Tembakan dibuat tepat di posisi target, jadi kena pada frame yang sama
-     * dan dihapus sebelum digambar. Tetap lewat Tembakan agar Presenter yang memberi air & menghitung skor.
+     * Air selang langsung sampai: Tembakan dibuat tepat di posisi target, jadi kena pada frame yang sama.
+     * Tetap lewat Tembakan agar pemberian air dan skor diurus Presenter di satu tempat.
      */
     @Override
     protected Tembakan tembak() {
         return new Tembakan(target.getX(), target.getY(), target, KECEPATAN_AIR, airKe(target), 0);
     }
 
+    /** Sasaran Pemadam hanya api dan pohon hangus; keduanya menerima air yang sama. */
     @Override
     protected int airKe(ObjekGame sasaran) {
-        // Sasaran Pemadam hanya api & pohon hangus (destroyer ditolak bisaMenangani); pohon hangus diperlakukan seperti api.
         return AIR_KE_API;
     }
 
@@ -53,9 +53,8 @@ public class Pemadam extends EcoWarrior {
     }
 
     /**
-     * Pemadam mendahulukan api karena api adalah satu-satunya sasaran tempurnya (destroyer ditolak bisaMenangani).
-     * Pohon hangus ikut, karena airKe juga 2;
-     * pohon tidak pernah jadi sasaran lanjutan (Presenter hanya mencari api & destroyer), jadi ini hanya memengaruhi kunci klik.
+     * Sasaran favorit: api dan pohon hangus.
+     * Pohon tidak pernah dicari sebagai sasaran lanjutan, jadi untuk pohon ini hanya berpengaruh ke kunci klik.
      */
     @Override
     public boolean lebihSuka(ObjekGame sasaran) {

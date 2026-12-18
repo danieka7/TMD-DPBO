@@ -9,10 +9,11 @@
 package model.entity;
 
 /**
- * Alur: PATROLI → BERGERAK (target di luar jangkauan) → MENYERANG (di dalam jangkauan);
- * target padam/lumpuh → target baru di dekatnya (BERGERAK), atau BERGERAK tanpa target
- * (menuju lokasi tugas terakhir bila masih jauh) → PATROLI di sekitar lokasi itu.
- * PATROLI = tanpa target, berjalan pelan di sekitar pos jaga (menggantikan DIAM yang hanya berdiri).
+ * Status FSM Eco Warrior:
+ *   PATROLI   : tanpa target, berjalan pelan di sekitar pos jaga.
+ *   BERGERAK  : menuju target (di luar jangkauan), atau menuju pos jaga baru tanpa target.
+ *   MENYERANG : target dalam jangkauan, menembak tiap jeda.
+ * Target selesai → sasaran dekat berikutnya (BERGERAK), atau PATROLI di lokasi tugas terakhir.
  * enum, bukan int/String: nilainya dicek compiler dan bisa langsung dipakai di switch.
  */
 public enum StatusWarrior {

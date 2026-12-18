@@ -15,17 +15,17 @@ package model.entity;
 public class Bunker extends ObjekGame {
 
     public static final double RADIUS = 50;
-    // Lama (detik) bunker dianggap "sedang diserang" setelah tembakan terakhir: View menampilkan peringatan selama itu.
+    // Detik bunker dianggap "sedang diserang" setelah tembakan terakhir (selama itu View menampilkan peringatan).
     public static final double LAMA_PERINGATAN = 2.0;
-    // Repair: poin perbaikan per 1 HP. Penjaga Hutan memberi 1 poin tiap 0,7 s → 1 HP per 2,1 s,
-    // lebih lambat dari satu destroyer spesial merusak (1 HP per ≤ 1 s), jadi repair tidak bisa menggantikan melumpuhkan.
+    // Poin perbaikan per 1 HP. Penjaga Hutan memberi 1 poin tiap 0,7 s → 1 HP per 2,1 s. Lebih lambat dari
+    // kerusakan destroyer spesial (1 HP per ≤ 1 s), jadi perbaikan tidak bisa menggantikan melumpuhkan penyerang.
     public static final int KEBUTUHAN_PERBAIKAN = 3;
 
     private int hp;
     private final int hpMaks;
-    // Detik sejak kerusakan terakhir. Tak hingga = belum pernah diserang (tidak ada peringatan di awal permainan).
+    // Detik sejak kerusakan terakhir. Tak hingga = belum pernah diserang, jadi tidak ada peringatan di awal.
     private double waktuSejakDiserang = Double.POSITIVE_INFINITY;
-    private int poinPerbaikan; // terkumpul menuju +1 HP; pola sama dengan Pohon.KEBUTUHAN_SIRAM
+    private int poinPerbaikan; // terkumpul menuju +1 HP
 
     /** Bunker baru dengan HP penuh. Hitbox radius RADIUS = badan bangunan pada sprite. */
     public Bunker(double x, double y, int hpMaks) {
@@ -34,7 +34,7 @@ public class Bunker extends ObjekGame {
         this.hp = hpMaks;
     }
 
-    /** HP tidak turun di bawah 0. Penyebab kerusakan (keputusan §9 no. 1): destroyer yang menyerang bunker. */
+    /** Kena bola api destroyer. HP tidak turun di bawah 0. */
     public void terimaKerusakan(int kerusakan) {
         hp = Math.max(0, hp - kerusakan);
         if (kerusakan > 0) {
@@ -42,7 +42,7 @@ public class Bunker extends ObjekGame {
         }
     }
 
-    /** Dipanggil game loop (Presenter) tiap frame: timer memakai dt yang sama dengan gerak unit, bukan jam dinding. */
+    /** Dipanggil game loop tiap frame. Memakai dt (bukan jam dinding) agar ikut membeku saat game dijeda. */
     public void perbarui(double dt) {
         waktuSejakDiserang += dt;
     }
@@ -58,9 +58,9 @@ public class Bunker extends ObjekGame {
     }
 
     /**
-     * Tembakan perbaikan Penjaga Hutan mengenai bunker. Diabaikan selama bunker sedang diserang: penyerangnya
-     * harus dilumpuhkan dulu, agar repair tidak bisa "mengejar" kerusakan tanpa melawan destroyer.
-     * Poin yang sudah terkumpul tidak hilang saat diserang, hanya tidak bertambah.
+     * Tembakan perbaikan Penjaga Hutan mengenai bunker.
+     * Diabaikan selama bunker sedang diserang: penyerangnya harus dilumpuhkan dulu.
+     * Poin yang sudah terkumpul tidak hilang, hanya tidak bertambah.
      */
     public void perbaiki(int poin) {
         if (!perluPerbaikan() || sedangDiserang()) {

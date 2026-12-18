@@ -30,21 +30,9 @@ import java.util.List;
  * | Jeda spawn warrior   | 2.5  | -0.1            | 1.0   |
  * | Bonus HP warrior     | 0    | +1 tiap 3 wave  | 3     |
  *
- * Nilai awal disetel lewat uji bot: paket 8 destroyer / jeda 2 s terlalu sulit, nilai lebih rendah terlalu mudah.
- * Target: akhir wave 1 ±20–30% terbakar.
- *
- * Batas disetel karena destroyer menguat di tiga sumbu yang saling mengali (jumlah × HP × kecepatan serang).
- * Agar kesulitan tidak melonjak, jeda serang dibatasi 0,8 s dan warrior ikut menguat lewat HP.
- * Hasil di wave 11: Pemadam (HP 6) vs destroyer HP 8 → Pemadam menang tipis (4,0 s vs 4,8 s).
- *
- * Jeda api menyebar awal 8 s, karena hanya Pemadam yang memadamkan api. Api menyebar tiap jeda sampai
- * hangus di Api.LAMA_HANGUS (12 s), jadi jeda ≥ 6 = 1 api anak, jeda < 6 = 2 api anak (api berlipat ganda).
- * Dengan awal 6, lipat ganda sudah mulai wave 2 (5,5 s); dengan awal 8 baru mulai wave 6.
- * Uji bot "peran" (Penjaga → destroyer, Pemadam → api): kalah wave 1 7,5%, median wave kalah 3.
- *
- * Jumlah warrior sama dengan jumlah destroyer (pilihan Dani "1:1"). Dengan rasio 2:1, mayoritas kalah di
- * wave 2–3 (destroyer 8 vs warrior 4).
- * Catatan: warrior yang selamat tetap di peta antar-wave (destroyer tidak), jadi di lapangan warrior bisa lebih banyak.
+ * Destroyer menguat di tiga sumbu yang saling mengali (jumlah × HP × kecepatan serang), jadi tiap parameter
+ * diberi batas dan warrior ikut menguat lewat bonus HP agar kesulitan tidak melonjak.
+ * Jumlah warrior = jumlah destroyer (1:1); warrior yang selamat tetap di peta antar-wave.
  */
 public class Wave {
 
@@ -53,15 +41,14 @@ public class Wave {
     private int nomor;
     private double timerJeda; // sisa detik istirahat (hitung mundur), 0 = wave berjalan
 
-    // Komposisi: dua bunker, logika hitung mundur yang sama, parameter jumlah & jeda yang berbeda.
+    // Komposisi: dua bunker memakai logika hitung mundur yang sama dengan jumlah & jeda berbeda.
     private final JadwalSpawn jadwalDestroyer = new JadwalSpawn();
     private final JadwalSpawn jadwalWarrior = new JadwalSpawn();
 
-    // Kantong acak jenis destroyer: komposisi wave tetap = kuota dari tabel, hanya urutannya yang diacak.
-    // Tanpa kantong (tiap destroyer diundi bebas), wave yang sama bisa berisi 0 atau 3 penembak tergantung nasib.
+    // Komposisi jenis destroyer per wave tetap sesuai kuota tabel; hanya urutannya yang diacak.
     private KantongAcak<JenisDestroyer> kantongDestroyer;
-    // Pecahan kuota yang belum menjadi destroyer utuh, dibawa ke wave berikutnya (mis. wave 1: 6 × 10% = 0,6 spesial
-    // → 0 sekarang, 0,6 ikut dihitung di wave 2). Jumlah total spesial/penembak dalam jangka panjang tetap sesuai tabel.
+    // Pecahan kuota yang belum menjadi destroyer utuh, dibawa ke wave berikutnya
+    // (mis. wave 1: 6 × 10% = 0,6 spesial → 0 sekarang, 0,6 ikut dihitung di wave 2).
     private double sisaSpesial;
     private double sisaPenembak;
 
@@ -71,8 +58,7 @@ public class Wave {
         jadwalDestroyer.isi(jumlahDestroyer());
         isiKantongDestroyer();
         jadwalWarrior.isi(jumlahWarrior() + bonusWarriorAwal);
-        // Wave 1 TANPA istirahat dan destroyer keluar lebih dulu (pilihan Dani "opsi A"): destroyer pertama
-        // di 2,5 s, warrior baru mulai dijadwalkan setelahnya (lihat waktunyaWarrior) → warrior 5,0 s, 7,5 s, 10,0 s.
+        // Wave 1 tanpa istirahat dan dibuka oleh destroyer (2,5 s); warrior menyusul setelahnya (lihat waktunyaWarrior).
         timerJeda = 0;
     }
 
@@ -149,9 +135,10 @@ public class Wave {
         kantongDestroyer = new KantongAcak<>(komposisi);
     }
 
-    // Parameter kesulitan wave saat ini, mengikuti tabel di atas.
-    // Dipakai (nomor - 1) agar wave 1 memakai nilai awal persis.
+    // ===== Parameter kesulitan wave saat ini (tabel di komentar kelas) =====
+    // Semua memakai (nomor - 1) agar wave 1 memakai nilai awal persis.
 
+    /** Destroyer yang keluar di wave ini: 6, +2 per wave, batas 30. */
     public int jumlahDestroyer() {
         return Math.min(6 + (nomor - 1) * 2, 30);
     }
@@ -173,17 +160,14 @@ public class Wave {
     }
 
     /**
-     * Porsi destroyer spesial (penembak yang langsung menyerang Bunker Eco Warrior). Dipakai sebagai
-     * kuota per wave (isiKantongDestroyer), bukan peluang undian per destroyer; nama method dipertahankan.
+     * Porsi destroyer spesial (penembak yang langsung menyerang Bunker Eco Warrior).
+     * Dipakai sebagai kuota per wave di isiKantongDestroyer, bukan peluang undian per destroyer.
      */
     public double peluangSpesial() {
         return Math.min(0.10 + (nomor - 1) * 0.10, 0.30);
     }
 
-    /**
-     * Peluang DestroyerPenembak. Batas spesial (0,30) + batas penembak (0,30) = 0,60, jadi penyembur api biasa
-     * selalu minimal 40%.
-     */
+    /** Porsi DestroyerPenembak biasa. Batas spesial + penembak = 0,60, jadi penyembur api selalu ≥ 40%. */
     public double peluangPenembak() {
         return Math.min(0.20 + (nomor - 1) * 0.05, 0.30);
     }

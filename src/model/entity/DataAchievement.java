@@ -19,7 +19,7 @@ public class DataAchievement {
     private final int fire;
     private final int achievement;
 
-    /** Satu baris tabel tachievement apa adanya; semua field final karena hanya dibaca menu. */
+    /** Satu baris tabel tachievement apa adanya. */
     public DataAchievement(String username, int destroyer, int fire, int achievement) {
         this.username = username;
         this.destroyer = destroyer;

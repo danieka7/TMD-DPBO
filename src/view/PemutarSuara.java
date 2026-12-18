@@ -96,9 +96,9 @@ public class PemutarSuara {
     }
 
     /**
-     * Mengganti musik latar. ulang = true untuk musik yang berulang terus (menu),
+     * Mengganti musik latar. ulang = true untuk musik yang berulang terus (menu, permainan),
      * false untuk jingle sekali putar (Game Over).
-     * Jika musik yang sama sedang berulang, dibiarkan agar tidak terdengar mulai dari awal lagi.
+     * Jika musik yang sama sedang berbunyi, dibiarkan agar tidak terdengar mulai dari awal lagi.
      */
     public synchronized void putarMusik(JenisSuara jenis, boolean ulang) {
         Clip[] salinan = daftarClip.get(jenis);

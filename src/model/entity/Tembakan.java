@@ -33,6 +33,7 @@ public class Tembakan extends ObjekGame {
         this(x, y, target, kecepatan, kerusakan, radiusEfek, false);
     }
 
+    /** Konstruktor lengkap; dariDestroyer = true untuk bola api destroyer. */
     public Tembakan(double x, double y, ObjekGame target,
                     double kecepatan, int kerusakan, double radiusEfek, boolean dariDestroyer) {
         super(x, y, RADIUS);

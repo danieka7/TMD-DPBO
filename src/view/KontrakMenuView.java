@@ -27,5 +27,6 @@ public interface KontrakMenuView {
     /** Peringatan validasi username, tampil sebagai teks di menu (bukan jendela); "" = hapus peringatan. */
     void tampilkanPeringatan(String pesan);
 
+    /** Username sah dan tersimpan: pindah ke layar permainan. */
     void bukaLayarGame(String username);
 }

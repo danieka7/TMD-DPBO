@@ -32,6 +32,7 @@ public abstract class BantuanUdara extends Unit {
     private final int airPerSiram;
     private final double lamaPendinginan; // detik kartu menunggu setelah bantuan pulang
 
+    /** Lahir di pangkalan (x, y); tujuan awal = pangkalan sampai arahkanKe dipanggil. */
     public BantuanUdara(double x, double y, double radius, double kecepatan,
                         double radiusSiram, int airPerSiram, double lamaPendinginan) {
         super(x, y, radius, kecepatan, 1); // HP tidak dipakai: bantuan udara tidak bisa diserang

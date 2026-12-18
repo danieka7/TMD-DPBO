@@ -9,13 +9,11 @@
 package model.entity;
 
 /**
- * Bantuan pangkat Komandan hutan. Alurnya tiga tahap, dibedakan cukup dari sisaSiram dan posisi:
+ * Bantuan pangkat Komandan hutan. Alurnya tiga tahap, dibedakan dari sisaSiram dan flag sampai:
  *   1. sisaSiram > 0, belum sampai → terbang ke titik tujuan
  *   2. sisaSiram > 0, sudah sampai → melayang, menjatuhkan air tiap JEDA_SIRAM
  *   3. sisaSiram = 0              → terbang kembali ke pangkalan, lalu nonaktif (dihapus Presenter)
- *
- * Angka (asumsi, belum diuji bot): air 4 × 3 = 12 ≥ HP api 8, jadi api dalam radius padam pada siraman kedua
- * (±2 s setelah tiba, setara satu Pemadam), dan siraman ketiga menghabisi destroyer ber-HP ≤ 12 yang masih di area.
+ * Air 4 per siraman: api (HP 8) dalam radius padam pada siraman kedua, ±2 s setelah tiba.
  */
 public class Helikopter extends BantuanUdara {
 
@@ -25,8 +23,7 @@ public class Helikopter extends BantuanUdara {
     private static final int AIR_PER_SIRAM = 4;
     private static final int JUMLAH_SIRAM = 5;
     private static final double JEDA_SIRAM = 1.0;     // detik
-    // Dihitung sejak helikopter pulang; satu misi (terbang + 4 siraman + pulang) ±7–12 s, jadi satu siklus ±1 menit.
-    private static final double LAMA_PENDINGINAN = 45; // detik
+    private static final double LAMA_PENDINGINAN = 45; // detik, dihitung sejak helikopter kembali ke pangkalan
 
     private int sisaSiram = JUMLAH_SIRAM;
     private boolean sampai;     // sudah tiba di titik tujuan

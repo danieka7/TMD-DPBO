@@ -9,9 +9,8 @@
 package model.entity;
 
 /**
- * Satu-satunya destroyer penyerang: bola api ke warrior dan Bunker Eco Warrior, selain membakar pohon.
- * Jangkauannya melebihi Pemadam (80) dan Penjaga Hutan (90), jadi warrior harus mendekat sambil menerima tembakan.
- * Spesial = sejak lahir menuju dan menembaki bunker.
+ * Destroyer penyerang: membakar pohon dan menembakkan bola api ke warrior dan Bunker Eco Warrior.
+ * Jangkauannya melebihi Pemadam (80) dan Penjaga Hutan (90), jadi warrior harus mendekat sambil ditembaki.
  */
 public class DestroyerPenembak extends Destroyer {
 
@@ -36,9 +35,8 @@ public class DestroyerPenembak extends Destroyer {
     }
 
     /**
-     * Bola api ke pohon (kerusakan tidak dipakai untuk pohon). Pohon baru menyala pada bola api ke-3
-     * (Pohon.KEBUTUHAN_BOLA_API). Setelah menembak, FSM kembali ke MENCARI_POHON dan biasanya mendapat pohon yang
-     * sama lagi (masih SEHAT dan masih terdekat dari titik wilayah), jadi satu penembak membidik-menembak 3 kali.
+     * Bola api ke pohon; pohon baru menyala pada bola api ke-3 (Pohon.KEBUTUHAN_BOLA_API).
+     * Setelah menembak, FSM kembali ke MENCARI_POHON dan biasanya mendapat pohon yang sama lagi.
      */
     @Override
     protected Tembakan bakar(Pohon pohon) {

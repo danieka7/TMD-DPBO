@@ -9,15 +9,16 @@
 package model.entity;
 
 /**
- * tembak() diisi tiap subkelas (dynamic binding), jadi Presenter cukup memegang EcoWarrior dan jenis baru tak mengubahnya.
- * Tanpa target: berpatroli di sekitar pos jaga. Tidak menyerang api otomatis: menembak saat diberi target lewat klik
- * (atau oleh Presenter untuk lanjut ke sasaran dekat setelah tugas klik selesai).
+ * Induk abstrak warrior. tembak(), airKe(), dan lebihSuka() diisi subkelas (dynamic binding),
+ * jadi Presenter cukup memegang tipe EcoWarrior dan jenis baru tidak mengubah Presenter.
+ * Tanpa target warrior berpatroli. Warrior tidak menyerang otomatis: target datang dari klik pemain,
+ * atau dari Presenter sebagai sasaran lanjutan dekat setelah tugas klik selesai.
  */
 public abstract class EcoWarrior extends Unit {
 
     protected StatusWarrior status;
 
-    // Api atau Destroyer hasil klik; null = belum punya target.
+    // Sasaran yang sedang ditangani (api, destroyer, pohon hangus, atau bunker); null = bebas.
     protected ObjekGame target;
 
     // Pusat patroli: awalnya titik kemunculan, lalu pos dari Presenter (jagaDi), lalu lokasi tugas terakhir.
@@ -34,21 +35,20 @@ public abstract class EcoWarrior extends Unit {
 
     protected double jangkauan;  // piksel
     protected double jedaTembak; // detik
-    // Detik sejak tembakan terakhir; terus bertambah apa pun statusnya, agar keluar-masuk jangkauan
+    // Detik sejak tembakan terakhir. Terus bertambah apa pun statusnya, agar keluar-masuk jangkauan
     // tidak bisa melewati jeda tembak.
     protected double timerTembak;
 
-    // false = belum pernah sampai di jangkauan target saat ini. Saat pertama kali sampai, timerTembak diulang dari 0:
-    // semprotan butuh waktu (seperti penyembur destroyer yang menyembur dulu sebelum pohon menyala), bukan instan
-    // karena timer sudah penuh selama berjalan. Keluar-masuk jangkauan berikutnya (mengejar destroyer) tidak mengulang.
+    // false = belum pernah sampai di jangkauan target ini. Saat pertama sampai, timerTembak diulang dari 0,
+    // jadi tembakan pertama menunggu satu jeda (tidak instan). Keluar-masuk jangkauan berikutnya tidak mengulang.
     private boolean sudahSampaiTarget;
 
-    // Batas sasaran lanjutan otomatis berturut-turut. Tanpa batas, Pemadam bisa terus memadamkan api baru
-    // dari penyembur di sebelahnya tanpa pernah menembak penyembur itu, sehingga wave tidak pernah selesai.
-    // Setelah batas tercapai warrior berpatroli (bebas) dan menunggu klik pemain.
+    // Batas sasaran lanjutan otomatis berturut-turut. Tanpa batas, warrior bisa terjebak di rantai sasaran
+    // lanjutan tanpa akhir. Setelah batas tercapai warrior bebas dan menunggu klik pemain.
     private static final int MAKS_LANJUT = 3;
     private int jumlahLanjut; // diulang dari 0 setiap klik pemain (setTarget)
 
+    /** Warrior baru langsung siap menembak dan berpatroli di sekitar titik lahirnya. */
     public EcoWarrior(double x, double y, double radius, double kecepatan, int hpMaks,
                       double jangkauan, double jedaTembak) {
         super(x, y, radius, kecepatan, hpMaks);
@@ -60,7 +60,7 @@ public abstract class EcoWarrior extends Unit {
         mulaiPatroli();
     }
 
-    /** Dipanggil saat pemain mengklik target; status menjadi BERGERAK. */
+    /** Target dari klik pemain; status menjadi BERGERAK dan hitungan sasaran lanjutan diulang. */
     public void setTarget(ObjekGame target) {
         if (target != this.target) {
             sudahSampaiTarget = false; // klik ulang target yang sama tidak mengulang hitungan semprotan
@@ -120,9 +120,8 @@ public abstract class EcoWarrior extends Unit {
     public Tembakan perbarui(double dt) {
         timerTembak += dt;
 
-        // Target padam / lumpuh = tugas selesai, baik saat menyerang maupun masih di perjalanan.
-        // Tidak pulang ke pos lama: lokasi pohon / destroyer itu menjadi pos jaga baru untuk berpatroli.
-        // (Presenter lebih dulu memberi target baru jika ada sasaran di dekatnya.)
+        // Target sudah tidak bisa ditarget = tugas selesai. Lokasi target menjadi pos jaga baru
+        // (Presenter lebih dulu memberi sasaran lanjutan jika ada di dekatnya).
         if (target != null && !target.bisaDitarget()) {
             jagaDi(target.getX(), target.getY());
         }
@@ -134,7 +133,7 @@ public abstract class EcoWarrior extends Unit {
                     return null;
                 }
                 // dt dikali pengali = berjalan setengah kecepatan tanpa mengubah atribut kecepatan.
-                // Cukup "dekat" (radius): unit lain bisa berdiri di titik itu dan mendorongnya menjauh.
+                // Cukup "dekat" (≤ radius), karena unit lain di titik itu bisa mendorongnya menjauh.
                 if (jarakKe(titikPatroliX, titikPatroliY) <= radius
                         || bergerakMenuju(titikPatroliX, titikPatroliY, dt * PENGALI_LAJU_PATROLI)) {
                     pilihTitikPatroli();
@@ -144,7 +143,7 @@ public abstract class EcoWarrior extends Unit {
 
             case BERGERAK:
                 if (target == null) {
-                    // Cukup "dekat" (2 × radius): unit lain di pos itu mendorongnya, jadi titik persisnya bisa tak tercapai.
+                    // Menuju pos jaga baru. Cukup "dekat" (≤ 2 × radius), alasannya sama dengan patroli.
                     if (jarakKe(posJagaX, posJagaY) <= radius * 2 || bergerakMenuju(posJagaX, posJagaY, dt)) {
                         mulaiPatroli();
                     }
@@ -183,16 +182,16 @@ public abstract class EcoWarrior extends Unit {
         }
     }
 
+    /** Membuat tembakan ke target; cara menembak berbeda per subkelas. */
     protected abstract Tembakan tembak();
 
-    /** Air per tembakan ke sasaran ini (spesialisasi tiap subkelas); dipakai tembak() dan perkiraanWaktuSelesai(). */
+    /** Air per tembakan ke sasaran ini; dipakai tembak() dan perkiraanWaktuSelesai(). */
     protected abstract int airKe(ObjekGame sasaran);
 
     /**
      * Perkiraan detik sampai sasaran selesai ditangani warrior ini ("terdekat" ditafsirkan sebagai "tercepat"):
-     * waktu jalan sampai jangkauan + jumlah tembakan × jedaTembak. Tembakan pertama keluar satu jeda setelah sampai
-     * (lihat sudahSampaiTarget), jadi n tembakan = n × jeda. Tugas yang sedang dikerjakan tidak dihitung (klik tetap
-     * boleh mengalihkan warrior sibuk), dan gerak destroyer diabaikan: cukup sebagai perkiraan pembanding.
+     * waktu jalan sampai jangkauan + jumlah tembakan × jedaTembak.
+     * Tugas yang sedang dikerjakan dan gerak destroyer diabaikan; cukup sebagai pembanding antar-warrior.
      * @param sisaAir air yang masih dibutuhkan sasaran (HP api/destroyer, atau sisa siraman pohon hangus)
      */
     public double perkiraanWaktuSelesai(ObjekGame sasaran, int sisaAir) {
@@ -202,25 +201,23 @@ public abstract class EcoWarrior extends Unit {
     }
 
     /**
-     * Sasaran favorit sesuai spesialisasi. Dipakai Presenter HANYA saat memilih sasaran lanjutan setelah
-     * tugas klik selesai; klik pemain memilih warrior tercepat (perkiraanWaktuSelesai) apa pun jenisnya.
+     * Sasaran favorit sesuai spesialisasi. Dipakai Presenter untuk memilih sasaran lanjutan, dan untuk mengunci
+     * warrior yang sedang memegang sasaran favoritnya agar tidak dialihkan klik lain.
      */
     public abstract boolean lebihSuka(ObjekGame sasaran);
 
     /**
-     * Boleh memperbaiki Bunker Eco Warrior. Bawaan false; hanya PenjagaHutan yang meng-override (polymorphism),
-     * jadi Presenter tidak perlu instanceof PenjagaHutan. Sengaja bukan bagian lebihSuka: warrior yang memegang
-     * sasaran lebihSuka-nya dikunci dari klik, sedangkan Penjaga yang memperbaiki harus tetap bisa dialihkan ke
-     * destroyer yang menyerang bunker itu.
+     * Boleh memperbaiki Bunker Eco Warrior. Bawaan false; hanya PenjagaHutan yang meng-override.
+     * Sengaja terpisah dari lebihSuka: Penjaga yang sedang memperbaiki tidak dikunci, jadi tetap bisa
+     * dialihkan ke destroyer yang menyerang bunker itu.
      */
     public boolean bisaMemperbaiki() {
         return false;
     }
 
     /**
-     * Boleh menangani (menembak/menyiram) sasaran ini. Bawaan true; Pemadam meng-override untuk menolak destroyer,
-     * PenjagaHutan hanya menerima destroyer & bunker (polymorphism, Presenter tidak perlu instanceof). Dipakai Presenter saat memilih warrior untuk klik pemain;
-     * sasaran lanjutan sudah aman lewat lebihSuka.
+     * Boleh menangani (menembak/menyiram) sasaran ini. Bawaan true; Pemadam menolak destroyer,
+     * PenjagaHutan hanya menerima destroyer & bunker. Dipakai Presenter saat memilih warrior untuk klik pemain.
      */
     public boolean bisaMenangani(ObjekGame sasaran) {
         return true;

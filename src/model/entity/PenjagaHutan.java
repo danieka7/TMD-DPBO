@@ -9,10 +9,9 @@
 package model.entity;
 
 /**
- * Spesialis destroyer: menembakkan butiran air (proyektil yang terbang ke target) dengan kerusakan 2 ke destroyer.
- * Hanya menangani destroyer dan memperbaiki bunker; tidak bisa memadamkan api maupun menyiram pohon
- * hangus (itu tugas Pemadam). HP besar tapi lambat, cocok menghadapi DestroyerPenembak yang balas menembak.
- * Jenis 2, bobot undian 3.
+ * Spesialis destroyer: lambat, HP besar, menembakkan butiran air (proyektil yang terbang ke target).
+ * HP besar cocok menghadapi DestroyerPenembak yang balas menembak.
+ * Hanya menangani destroyer dan memperbaiki bunker; api dan pohon hangus adalah tugas Pemadam.
  */
 public class PenjagaHutan extends EcoWarrior {
 
@@ -24,7 +23,7 @@ public class PenjagaHutan extends EcoWarrior {
 
     private static final double KECEPATAN_AIR = 300;
 
-    // Spesialisasi: kuat ke destroyer. Tidak ada nilai air ke api karena api bukan tugasnya.
+    // Tidak ada nilai air ke api karena Penjaga Hutan menolak api (lihat bisaMenangani).
     private static final int AIR_KE_DESTROYER = 2;
     private static final int AIR_KE_BUNKER = 1;    // 1 poin perbaikan per tembakan
 
@@ -39,9 +38,9 @@ public class PenjagaHutan extends EcoWarrior {
         return new Tembakan(x, y, target, KECEPATAN_AIR, airKe(target), 0);
     }
 
+    /** Sasaran Penjaga Hutan hanya destroyer dan bunker (lihat bisaMenangani). */
     @Override
     protected int airKe(ObjekGame sasaran) {
-        // Sasaran Penjaga Hutan hanya destroyer & bunker (lihat bisaMenangani).
         return sasaran instanceof Destroyer ? AIR_KE_DESTROYER : AIR_KE_BUNKER;
     }
 
@@ -57,7 +56,7 @@ public class PenjagaHutan extends EcoWarrior {
         return sasaran instanceof Destroyer;
     }
 
-    /** Peran kedua: memperbaiki bunker. Tembakannya ke bunker = 1 poin perbaikan (AIR_KE_BUNKER). */
+    /** Peran kedua: memperbaiki bunker, 1 poin perbaikan per tembakan (AIR_KE_BUNKER). */
     @Override
     public boolean bisaMemperbaiki() {
         return true;

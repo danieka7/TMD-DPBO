@@ -17,5 +17,6 @@ public interface KontrakMenuPresenter {
     /** Validasi username, simpan jika baru, lalu mulai permainan. */
     void playDiklik(String username);
 
+    /** Menutup program. */
     void quitDiklik();
 }

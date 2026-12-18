@@ -51,18 +51,17 @@ import presenter.KontrakMenuPresenter;
 import presenter.MenuPresenterImpl;
 
 /**
- * Pasif, tanpa logika: setiap aksi pengguna diteruskan ke Presenter,
+ * Menu awal. Pasif: aksi yang menyentuh data (Play, Quit, isi tabel) diteruskan ke Presenter,
  * dan Presenter memerintah balik lewat method KontrakMenuView.
+ * Yang murni tampilan (layar Option, animasi latar) ditangani panel ini sendiri.
  */
 public class PanelMenu extends JPanel implements KontrakMenuView {
 
     // Relatif ke folder tempat perintah java dijalankan (folder TMD).
     private static final String PATH_FONT = "assets/fonts/Coolvetica Rg.otf";
 
-    // Aset pixel art menu (lihat assets/KREDIT.md), dimuat sekali untuk semua objek PanelMenu.
-    // Bisa null jika file hilang; setiap pemakai menyiapkan cadangan agar menu tetap tampil.
-    // menu_latar_kosong = rumput (tile dari menu_latar.png) + pohon berjarak seperti sebaran pohon di game,
-    // tanpa api dan unit: keduanya digambar bergerak di paintComponent.
+    // Aset pixel art menu, dimuat sekali (static). Bisa null jika file hilang; setiap pemakai punya cadangan.
+    // menu_latar_kosong = rumput + pohon, tanpa api dan unit: keduanya digambar bergerak di paintComponent.
     private static final BufferedImage LATAR = PanelGame.muatGambar("menu_latar_kosong");
     private static final BufferedImage JUDUL = PanelGame.muatGambar("menu_judul");
     private static final BufferedImage PLAY = PanelGame.muatGambar("tombol_play");
@@ -71,8 +70,7 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
     private static final BufferedImage QUIT_HOVER = PanelGame.muatGambar("tombol_quit_hover");
     private static final BufferedImage OPTION = PanelGame.muatGambar("tombol_option");
     private static final BufferedImage OPTION_HOVER = PanelGame.muatGambar("tombol_option_hover");
-    // Papan di belakang peringatan username: pakai ulang sprite papan WAVE HUD game (172×28, papan kayu polos)
-    // agar gayanya sama dengan papan lain dan tidak perlu sprite baru. Digambar 2× = 344×56.
+    // Papan di belakang peringatan username: memakai ulang sprite papan WAVE HUD game (172×28), digambar 2×.
     private static final BufferedImage PAPAN_PERINGATAN = PanelGame.muatGambar("papan_wave");
     private static final Dimension UKURAN_PAPAN_PERINGATAN = new Dimension(344, 56);
 
@@ -83,8 +81,7 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
     // Animasi api di latar: 6 frame bergiliran tiap 100 ms, sama dengan api di PanelGame.
     private static final int MS_PER_FRAME_API = 100;
     private static final BufferedImage[] API = PanelGame.muatFrame("api_", 6);
-    // Pojok kiri atas api (koordinat piksel gambar latar 640×368): 4 px kanan dan 4 px atas dari pojok
-    // 4 pohon terbakar di menu_latar_kosong.png, semuanya di kanan tabel agar apinya terlihat.
+    // Pojok kiri atas api di koordinat gambar latar (640×368), tepat di atas 4 pohon terbakar pada latar.
     private static final int[][] POSISI_API = {{556, 272}, {535, 316}, {531, 227}, {596, 163}};
 
     // Unit yang berjalan bolak-balik di latar. Indeks baris ANIMASI_UNIT = nilai jenis di JALUR_UNIT.
@@ -108,19 +105,18 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
     };
     // Selisih fase antar-unit (piksel tempuh) agar tidak semua berbalik arah bersamaan.
     private static final int SELISIH_FASE = 37;
-    // Ganti langkah tiap 8 px layar seperti di game. Satu piksel gambar latar ≈ SKALA_TAMPIL piksel layar
-    // (latar dan sprite game sama-sama dibesarkan 2×), jadi di koordinat latar langkahnya 8 / 2 = 4 px.
+    // Ganti langkah tiap 8 px layar seperti di game. Latar dibesarkan 2×, jadi di koordinat latar = 4 px.
     private static final double PIKSEL_PER_LANGKAH = PanelGame.PIKSEL_PER_LANGKAH / KontrakGamePresenter.SKALA_TAMPIL;
 
-    // Jeda gambar ulang ±30 fps: animasi api 100 ms per frame cukup, tetapi unit berjalan terlihat patah-patah.
+    // Jeda gambar ulang ±30 fps, cukup agar unit berjalan tidak patah-patah.
     private static final int MS_PER_GAMBAR = 33;
 
-    // Pembesaran sprite: judul 216×40 → 648×120 (setara font judul lama 90 pt), tombol 96×30 → 192×60.
+    // Pembesaran sprite: judul ukuran asli, tombol 96×30 → 192×60.
     private static final int SKALA_JUDUL = 1;
     private static final int SKALA_TOMBOL = 2;
     private static final int LEBAR_TABEL = 600;
 
-    // Warna tabel diambil dari palet Pixelwright proyek (nama token di komentar) agar serasi dengan sprite.
+    // Warna dari palet sprite (nama token di komentar). Package-private: dipakai juga PanelOpsi.
     static final Color WARNA_GARIS = new Color(0x1d1922);       // outline
     static final Color WARNA_PAPAN = new Color(0x7d6045);       // tanah.1, kayu bingkai & header
     static final Color WARNA_PAPAN_TERANG = new Color(0xa08158); // tanah.2, pegangan scroll saat disorot
@@ -152,8 +148,8 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
     private BufferedImage latarTerskala;
 
     /**
-     * Menyusun seluruh isi menu: judul, isian username, tabel tachievement, kartu Option, dan tombol Play/Option/Quit,
-     * lalu menyalakan Timer penggerak animasi latar. Presenter dibuat di sini; isi tabel dimuat terpisah (presenter.muatData).
+     * Menyusun judul, isian username, tabel tachievement, kartu Option, dan tombol Play/Option/Quit,
+     * lalu menyalakan Timer animasi latar. Isi tabel dimuat terpisah lewat segarkan().
      */
     public PanelMenu(JendelaUtama jendela, PemutarSuara pemutar) {
         this.jendela = jendela;
@@ -179,7 +175,7 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
 
         JLabel labelUsername = new JLabel("Username");
         labelUsername.setFont(fontIsi);
-        labelUsername.setForeground(Color.WHITE); // latar menu gelap (langit malam), teks hitam bawaan tak terbaca
+        labelUsername.setForeground(Color.WHITE); // teks hitam bawaan tak terbaca di atas rumput gelap
         fieldUsername = new JTextField(20);
         fieldUsername.setFont(fontIsi);
         JPanel barisIsian = new JPanel(); // FlowLayout bawaan: komponen berjajar di tengah
@@ -187,9 +183,8 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
         barisIsian.add(labelUsername);
         barisIsian.add(fieldUsername);
 
-        // Peringatan validasi username tampil sebagai teks di atas papan kayu di bawah isian, bukan jendela pop-up.
-        // Teks saja tak terbaca di atas rumput, jadi papan digambar di belakangnya — hanya saat ada pesan.
-        // Diisi " " (bukan "") dan tinggi tetap → ruangnya sudah dipesan, tata letak tidak bergeser saat pesan muncul.
+        // Peringatan username: teks di atas papan kayu (papan hanya digambar saat ada pesan, agar terbaca di atas rumput).
+        // Tinggi tetap dan teks kosong " " (bukan "") agar tata letak tidak bergeser saat pesan muncul.
         labelPeringatan = new JLabel(" ", SwingConstants.CENTER) {
             @Override
             protected void paintComponent(Graphics g) {
@@ -230,8 +225,8 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
         tabel.setFont(fontIsi);
         tabel.getTableHeader().setFont(fontIsi);
         tabel.setRowHeight(26); // tinggi baris bawaan terlalu sempit untuk font 18
-        // Lebar tabel tetap 600 px di tengah agar tabel tidak melebar sepanjang layar dan latar tetap terlihat.
-        // GridBagLayout: fill VERTICAL + weighty 1 → tinggi ikut sisa ruang, lebar memakai preferredSize.
+        // Lebar tabel tetap di tengah agar latar tetap terlihat. GridBagLayout fill VERTICAL + weighty 1:
+        // tinggi ikut sisa ruang, lebar memakai preferredSize.
         JScrollPane gulir = new JScrollPane(tabel);
         gulir.setPreferredSize(new Dimension(LEBAR_TABEL, 0));
         hiasTabel(gulir);
@@ -242,8 +237,7 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
         tengah.setOpaque(false);
         tengah.add(gulir, aturan);
 
-        // Bagian tengah berganti kartu: tabel (bawaan) atau layar Option. CardLayout dipakai lagi (seperti
-        // JendelaUtama) agar latar menu beranimasi tetap terlihat di belakang papan Option.
+        // Bagian tengah berganti kartu: tabel (bawaan) atau layar Option, dengan latar menu tetap terlihat.
         tataTengah = new CardLayout();
         wadahTengah = new JPanel(tataTengah);
         wadahTengah.setOpaque(false);
@@ -280,9 +274,9 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
         bawah.add(tombolQuit);
         add(bawah, BorderLayout.SOUTH);
 
-        // Penggerak animasi latar. Swing Timer (bukan Thread game) karena hanya memicu gambar ulang tanpa logika,
-        // dan aksinya berjalan di EDT sehingga aman memanggil repaint. isShowing: tidak menggambar saat layar game tampil.
-        // Posisi unit dan frame api dihitung dari jam di paintComponent, jadi Timer tidak menyimpan state apa pun.
+        // Penggerak animasi latar. Swing Timer (bukan Thread) karena hanya memicu repaint tanpa logika, dan aksinya
+        // berjalan di EDT. Posisi unit & frame api dihitung dari jam di paintComponent, jadi Timer tanpa state.
+        // isShowing: tidak menggambar saat layar game tampil.
         new Timer(MS_PER_GAMBAR, e -> {
             if (isShowing()) {
                 repaint();
@@ -306,8 +300,7 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
         int tinggi = (int) Math.ceil(LATAR.getHeight() * skala);
         int kiri = (getWidth() - lebar) / 2;
         int atas = (getHeight() - tinggi) / 2;
-        // Lewat cache yang sudah diperbesar (sama dengan PanelGame): menu digambar ulang tiap 33 ms, jadi latar tidak
-        // diperbesar ulang tiap frame, hanya disalin. Cache dibuat ulang saat ukuran jendela berubah.
+        // Lewat cache yang sudah diperbesar: tiap frame latar hanya disalin, tidak diperbesar ulang.
         latarTerskala = PanelGame.gambarLatarTerskala((Graphics2D) g, LATAR, latarTerskala, kiri, atas, lebar, tinggi);
 
         long ms = System.currentTimeMillis(); // dibaca sekali agar semua objek satu frame memakai waktu yang sama
@@ -332,8 +325,8 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
             // Sprite asli menghadap kanan: dibalik jika sedang bergerak ke kiri.
             boolean hadapKiri = (dx < 0) != pulang;
             // Frame langkah mengikuti jarak tempuh, sama dengan PanelGame.gambarUnit.
-            // Cast ke long, bukan int: tempuh dihitung dari jam (±10^10 px), hasil baginya melebihi Integer.MAX_VALUE,
-            // dan (int) dari double sebesar itu selalu Integer.MAX_VALUE → frame tidak pernah berganti (kaki diam).
+            // Cast ke long, bukan int: tempuh dari jam sangat besar, dan (int) dari double sebesar itu selalu
+            // Integer.MAX_VALUE sehingga frame tidak pernah berganti.
             int langkah = (int) ((long) (tempuh / PIKSEL_PER_LANGKAH) % PanelGame.URUTAN_LANGKAH.length);
             BufferedImage frame = ANIMASI_UNIT[jalur[0]][PanelGame.URUTAN_LANGKAH[langkah]];
             gambarSprite(g, frame, kiri, atas, skala, jalur[1] + dx * t, jalur[2] + dy * t, hadapKiri);
@@ -412,13 +405,13 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
                         BorderFactory.createMatteBorder(6, 6, 6, 6, WARNA_PAPAN),
                         BorderFactory.createLineBorder(WARNA_KAYU_GELAP, 2))));
 
-        // Scrollbar: UI Metal bawaan diganti BasicScrollBarUI yang digambar sendiri (rata, tanpa gradasi)
-        // agar serasi dengan pixel art: jalur kayu gelap, pegangan papan kayu yang terang saat disorot mouse.
-        // Pojok kosong di kanan header (di atas scrollbar) diisi warna kayu header; bawaannya putih.
+        // Pojok kosong di kanan header (di atas scrollbar) diisi warna kayu; bawaannya putih.
         JPanel pojok = new JPanel();
         pojok.setBackground(WARNA_PAPAN);
         gulir.setCorner(JScrollPane.UPPER_RIGHT_CORNER, pojok);
 
+        // Scrollbar digambar sendiri (rata, tanpa gradasi Metal) agar serasi dengan pixel art:
+        // jalur kayu gelap, pegangan papan kayu yang lebih terang saat disorot.
         JScrollBar batang = gulir.getVerticalScrollBar();
         batang.setPreferredSize(new Dimension(14, 0)); // lebar 14 px; tinggi diatur JScrollPane
         batang.setUI(new BasicScrollBarUI() {
@@ -496,8 +489,8 @@ public class PanelMenu extends JPanel implements KontrakMenuView {
     }
 
     /**
-     * Font hasil createFont berukuran 1pt; jika file hilang atau rusak, pakai SansSerif agar menu tetap tampil.
-     * Static package-private agar PanelGame (HUD) memakai font yang sama tanpa menulis ulang pemuatnya.
+     * Font menu (Coolvetica) berukuran 1 pt; ukuran sebenarnya lewat deriveFont. File hilang/rusak → SansSerif.
+     * Package-private agar PanelGame memakai pemuat yang sama.
      */
     static Font muatFont() {
         return muatFont(PATH_FONT);

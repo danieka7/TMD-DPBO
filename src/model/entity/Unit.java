@@ -20,8 +20,7 @@ public abstract class Unit extends ObjekGame {
     protected int hp;
     protected int hpMaks;
 
-    // Untuk animasi jalan di View. Disimpan di Model karena keduanya keadaan unit (berapa jauh ia sudah berjalan,
-    // ke mana terakhir ia bergerak), bukan keadaan tampilan; View cukup membacanya.
+    // Dibaca View untuk animasi jalan. Disimpan di Model karena ini keadaan unit, bukan keadaan tampilan.
     private double jarakTempuh;    // total piksel yang sudah ditempuh lewat bergerakMenuju
     private boolean menghadapKiri; // arah horizontal gerak terakhir
 
